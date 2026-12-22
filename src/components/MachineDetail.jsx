@@ -1,8 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { zoneName } from '../matching.js';
 import MuscleDiagram from './MuscleDiagram.jsx';
+import { muscleInfo, notOnDiagram } from '../muscleRegions.js';
 
-const NO_REGION = ['Cardio', 'Mobility']; // muscles the body diagram can't show; listed as text
+/** A muscle chip: the real name, plus the everyday name when there is one, e.g. "Erectors (lower back)". */
+function MuscleTag({ name, primary = false }) {
+  const plain = muscleInfo(name)?.plain;
+  return (
+    <li className={`tag ${primary ? 'tag-primary' : ''}`}>
+      {name}
+      {plain && <span className="tag-plain"> ({plain})</span>}
+    </li>
+  );
+}
 
 export default function MachineDetail({ machine, closing = false, onClose }) {
   const closeRef = useRef(null);
@@ -19,7 +29,7 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
   }, [machine.id, onClose]);
 
   const { primary, secondary } = machine.muscles;
-  const extras = [...primary, ...secondary].filter((m) => NO_REGION.includes(m));
+  const extras = [...primary, ...secondary].filter(notOnDiagram);
 
   return (
     <div className={`overlay ${closing ? 'is-closing' : ''}`} onClick={onClose}>
@@ -46,9 +56,7 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
                 </h4>
                 <ul className="tag-list">
                   {primary.map((m) => (
-                    <li key={m} className="tag tag-primary">
-                      {m}
-                    </li>
+                    <MuscleTag key={m} name={m} primary />
                   ))}
                 </ul>
                 {secondary.length > 0 && (
@@ -58,9 +66,7 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
                     </h4>
                     <ul className="tag-list">
                       {secondary.map((m) => (
-                        <li key={m} className="tag">
-                          {m}
-                        </li>
+                        <MuscleTag key={m} name={m} />
                       ))}
                     </ul>
                   </>

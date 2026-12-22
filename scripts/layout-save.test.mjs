@@ -8,7 +8,8 @@ import { machinesKey, validateMachines } from '../src/machineSchema.js';
 const item = { id: 'i001', name: 'Bench', type: 'machine', zone: '', x: 10, y: 10, rotation: 0, width: 4, depth: 5, status: 'sketch', notes: '' };
 const meta = { version: 1, updated: '2026-12-22', source: 'sketch', units: 'ft', floor: '2F' };
 const machine = { id: 'leg-press', name: 'Leg Press', short: 'LP', zone: 'machines', muscles: { primary: ['Quads'], secondary: [] }, steps: ['Push.'], tips: [] };
-const machineFile = (list = [machine]) => ({ zones: [{ id: 'machines', name: 'Machines' }], machines: list });
+const taxonomy = { regions: [{ id: 'lower', name: 'Lower body' }], muscles: [{ name: 'Quads', region: 'lower', diagram: ['quads'], aliases: [] }] };
+const machineFile = (list = [machine]) => ({ ...taxonomy, zones: [{ id: 'machines', name: 'Machines' }], machines: list });
 
 const onDisk = (items = [item], machines = machineFile()) => ({
   layoutText: JSON.stringify({ meta, items }),

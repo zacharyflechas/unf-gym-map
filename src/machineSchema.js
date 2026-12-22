@@ -1,14 +1,17 @@
 /**
  * The machine info file (src/data/machines.json): one shape, one checker.
  *
- *   { "zones":    [{ id, name }],
+ *   { "regions":  [{ id, name }],                                   body regions: Lower body, Upper body, …
+ *     "muscles":  [{ name, plain?, region, diagram, aliases }],       the muscle taxonomy (see muscleRegions.js)
+ *     "zones":    [{ id, name }],
  *     "machines": [{ id, name, short, zone, muscles: { primary, secondary }, steps, tips }] }
  *
  * validateMachines() returns human-readable { errors, warnings }. It runs in `npm run validate`,
  * `npm run build` (prebuild), the editor's save endpoint, and the editor itself.
+ * A machine's muscles are checked against the "muscles" list in the same file.
  * Links from the map (an item's machineId) are checked by validateLayout() in layoutSchema.js.
  */
-import { KNOWN_MUSCLES } from './muscleRegions.js';
+import { DIAGRAM_AREAS } from './muscleRegions.js';
 
 export const MACHINE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/; // lowercase-with-dashes, e.g. "leg-press"
 
@@ -18,13 +21,37 @@ export const machinesKey = (data) => JSON.stringify(data);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const isTextList = (v) => Array.isArray(v) && v.every(isText);
 
-export function validateMachines(data, { knownMuscles = KNOWN_MUSCLES } = {}) {
+export function validateMachines(data) {
   const errors = [];
   const warnings = [];
-  if (!data || typeof data !== 'object' || !Array.isArray(data.zones) || !Array.isArray(data.machines)) {
-    errors.push('The file must be an object with a "zones" list and a "machines" list.');
+  const lists = ['regions', 'muscles', 'zones', 'machines'];
+  if (!data || typeof data !== 'object' || !lists.every((k) => Array.isArray(data[k]))) {
+    errors.push('The file must be an object with "regions", "muscles", "zones" and "machines" lists.');
     return { errors, warnings };
   }
+
+  // ---------- the muscle taxonomy ----------
+  const regionIds = new Set();
+  data.regions.forEach((r, i) => {
+    const label = r?.id ? `Region ${r.id}` : `Region #${i + 1}`;
+    if (!isText(r?.id)) errors.push(`${label}: missing "id".`);
+    else if (regionIds.has(r.id)) errors.push(`${label}: duplicate id.`);
+    else regionIds.add(r.id);
+    if (!isText(r?.name)) errors.push(`${label}: missing "name".`);
+  });
+  const knownMuscles = [];
+  data.muscles.forEach((mu, i) => {
+    const label = mu?.name ? `Muscle ${mu.name}` : `Muscle #${i + 1}`;
+    if (!isText(mu?.name)) return errors.push(`${label}: missing "name".`);
+    if (knownMuscles.includes(mu.name)) errors.push(`${label}: listed twice.`);
+    knownMuscles.push(mu.name);
+    if (!regionIds.has(mu.region)) errors.push(`${label}: region "${mu.region}" is not one of the regions at the top of the file.`);
+    if (mu.plain !== undefined && !isText(mu.plain)) errors.push(`${label}: "plain" (everyday name) must be text if it's there.`);
+    if (!Array.isArray(mu.diagram) || mu.diagram.some((a) => !DIAGRAM_AREAS.includes(a))) {
+      errors.push(`${label}: "diagram" must be a list of body-diagram areas: ${DIAGRAM_AREAS.join(', ')} (or empty).`);
+    }
+    if (!isTextList(mu.aliases)) errors.push(`${label}: "aliases" must be a list of search words (it can be empty).`);
+  });
 
   const zoneIds = new Set();
   data.zones.forEach((z, i) => {

@@ -34,7 +34,7 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 2. ✅ **Pipeline: a machine-info checker** (`validateMachines`) in `npm run validate`, the build, and (step 8) the editor. Adds **Calves**.
 3. ✅ **Pipeline: the save endpoint writes `machines.json` too**, both files checked together, all-or-nothing; deleting a machine that items link to is refused.
 4. ✅ **Editor: bulk edit** of machine / zone / status for multi-selected items; "(mixed)" fields untouched; one undo step.
-5. **Data + pipeline: muscle taxonomy as data.** In `machines.json`: `regions` (Lower body, Upper body, Core, Cardio & conditioning, Full body / mobility) and `muscles` (e.g. Glutes, Quads, Hamstrings, Adductors, Calves, Chest, Lats, Upper back, Front / Side / Rear delts, Biceps, Triceps, Forearms, Abs, Obliques, Lower back), each with its region, its muscle-diagram regions, and search aliases. The 30 machines' muscles are converted (I draft, Zach reviews; e.g. "Arms" split into Biceps / Triceps per machine). The checker, search and diagram read the taxonomy from data.
+5. **Data + pipeline: muscle taxonomy as data.** In `machines.json`: `regions` (Lower body, Upper body, Core, Cardio & conditioning, Full body / mobility) and `muscles` (e.g. Glutes, Quads, Hamstrings, Adductors, Calves, Chest, Lats, Upper back, Front / Side / Rear delts, Biceps, Triceps, Forearms, Abs, Obliques, Erectors, Hip flexors), each with its region, an optional everyday name (`plain`, e.g. Erectors → "lower back"), its muscle-diagram regions, and search aliases. The 30 machines' muscles are converted (I draft, Zach reviews; e.g. "Arms" split into Biceps / Triceps per machine). The checker, search and diagram read the taxonomy from data.
 6. **Data + site + editor: categories replace ZONES; areas become a data list.** `categories` in `machines.json` (Cardio, Selectorized machines, Plate-loaded machines, Cable, Free weights, Racks & platforms, Bodyweight & rig, Stretch & mobility), each with a legend color; every machine type gets one. The site's map color and legend come from the linked machine's category; unlinked items show grey as "Not identified yet". Item zones become **areas**, picked from an `areas` list in a data file (visitor-friendly names), still drawn as labels on the map. `legend.js` stops holding data. **Site change:** before/after screenshots for Zach before committing.
 7. **Data + editor: `type` → `shape`; add `model`, `focus`, `reviewed`.** Items keep only `shape` (rectangle or round). Machine types gain optional `model` (brand + model from the machine's plate), `focus` (short bias notes, e.g. "Feet high and wide → more glutes"; shown on the site), and `reviewed` (editor-only: "I've checked this info myself").
 8. **Editor: Layout | Machine info tabs** (built on steps 5–7). Machine info tab: searchable machine list (filter: not reviewed, not used on the map); form for name, short, category, model, muscles (picker grouped by region; primary / secondary), steps, tips and focus notes (editable lists: add, remove, ↑/↓ reorder), reviewed; "Used by N items on the map" with a jump to each item; Add machine, Delete machine. Live error count. Undo/redo switch to the tab where the undone change happened.
@@ -51,6 +51,8 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 - **Muscle depth: 2 levels + focus notes**, not a third level.
 - **Exercises per machine: later**, in Spec 04.
 - **Site change in step 6: yes**, with before/after screenshots first.
+- **Erectors, not "Lower back"**: real names teach; the everyday name is shown next to it on the site ("Erectors (lower back)") and is a search word. Same pattern for Quads, Hamstrings, Lats, delts, Adductors, Abductors, Obliques, Hip flexors.
+- **Hip flexors** added (stretch area; a common myth topic).
 - **Involvement:** before each step, a plain explanation of what changes and why, then approval; after each step, test steps to click through.
 
 ## Defaults (change any of these by saying so)
@@ -67,6 +69,7 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 
 ## Later: Spec 04 (not part of this spec)
 - **Exercises per machine type**, each with its own muscles, steps, tips and focus notes (a cable station: pushdown, face pull, …; single-purpose machines have one). Focus notes move from the machine to its exercises.
+- **Muscle pages (education):** tap a muscle (on the body diagram or a muscle chip) to learn what it does, which machines train it, and **common myths, corrected**. Each muscle in the taxonomy gains `about` and `myths` text, edited in the editor.
 - **Site browsing by region → muscle** (e.g. Lower body → Glutes) and by category, as a public-site design change with its own review.
 
 ## Non-goals

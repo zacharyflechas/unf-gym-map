@@ -1,4 +1,295 @@
 {
+  "regions": [
+    {
+      "id": "lower",
+      "name": "Lower body"
+    },
+    {
+      "id": "upper",
+      "name": "Upper body"
+    },
+    {
+      "id": "core",
+      "name": "Core"
+    },
+    {
+      "id": "cardio",
+      "name": "Cardio & conditioning"
+    },
+    {
+      "id": "whole",
+      "name": "Full body & mobility"
+    }
+  ],
+  "muscles": [
+    {
+      "name": "Glutes",
+      "region": "lower",
+      "diagram": [
+        "glutes"
+      ],
+      "aliases": [
+        "bum",
+        "butt",
+        "booty",
+        "legs"
+      ]
+    },
+    {
+      "name": "Quads",
+      "plain": "front of thigh",
+      "region": "lower",
+      "diagram": [
+        "quads"
+      ],
+      "aliases": [
+        "quadriceps",
+        "thighs",
+        "legs"
+      ]
+    },
+    {
+      "name": "Hamstrings",
+      "plain": "back of thigh",
+      "region": "lower",
+      "diagram": [
+        "hamstrings"
+      ],
+      "aliases": [
+        "hammies",
+        "legs"
+      ]
+    },
+    {
+      "name": "Adductors",
+      "plain": "inner thigh",
+      "region": "lower",
+      "diagram": [
+        "hips"
+      ],
+      "aliases": [
+        "inner thigh",
+        "groin",
+        "legs"
+      ]
+    },
+    {
+      "name": "Abductors",
+      "plain": "outer hip",
+      "region": "lower",
+      "diagram": [
+        "hips"
+      ],
+      "aliases": [
+        "outer hip",
+        "glute med",
+        "hips"
+      ]
+    },
+    {
+      "name": "Hip flexors",
+      "plain": "front of hip",
+      "region": "lower",
+      "diagram": [
+        "hips"
+      ],
+      "aliases": [
+        "hips",
+        "front of hip",
+        "psoas"
+      ]
+    },
+    {
+      "name": "Calves",
+      "region": "lower",
+      "diagram": [
+        "calves"
+      ],
+      "aliases": [
+        "lower leg",
+        "legs"
+      ]
+    },
+    {
+      "name": "Chest",
+      "region": "upper",
+      "diagram": [
+        "chest"
+      ],
+      "aliases": [
+        "pecs",
+        "pectorals"
+      ]
+    },
+    {
+      "name": "Lats",
+      "plain": "sides of the back",
+      "region": "upper",
+      "diagram": [
+        "lats"
+      ],
+      "aliases": [
+        "latissimus",
+        "back",
+        "wings"
+      ]
+    },
+    {
+      "name": "Upper back",
+      "region": "upper",
+      "diagram": [
+        "back"
+      ],
+      "aliases": [
+        "traps",
+        "rhomboids",
+        "back",
+        "posture"
+      ]
+    },
+    {
+      "name": "Front delts",
+      "plain": "front of shoulder",
+      "region": "upper",
+      "diagram": [
+        "shoulders"
+      ],
+      "aliases": [
+        "shoulders",
+        "deltoids"
+      ]
+    },
+    {
+      "name": "Side delts",
+      "plain": "side of shoulder",
+      "region": "upper",
+      "diagram": [
+        "shoulders"
+      ],
+      "aliases": [
+        "shoulders",
+        "deltoids"
+      ]
+    },
+    {
+      "name": "Rear delts",
+      "plain": "back of shoulder",
+      "region": "upper",
+      "diagram": [
+        "shoulders"
+      ],
+      "aliases": [
+        "shoulders",
+        "deltoids"
+      ]
+    },
+    {
+      "name": "Biceps",
+      "region": "upper",
+      "diagram": [
+        "arms"
+      ],
+      "aliases": [
+        "arms",
+        "guns"
+      ]
+    },
+    {
+      "name": "Triceps",
+      "region": "upper",
+      "diagram": [
+        "arms"
+      ],
+      "aliases": [
+        "arms"
+      ]
+    },
+    {
+      "name": "Forearms",
+      "region": "upper",
+      "diagram": [
+        "arms"
+      ],
+      "aliases": [
+        "arms",
+        "grip",
+        "wrists"
+      ]
+    },
+    {
+      "name": "Abs",
+      "region": "core",
+      "diagram": [
+        "core"
+      ],
+      "aliases": [
+        "abdominals",
+        "stomach",
+        "six pack",
+        "six-pack",
+        "core"
+      ]
+    },
+    {
+      "name": "Obliques",
+      "plain": "sides of the waist",
+      "region": "core",
+      "diagram": [
+        "core"
+      ],
+      "aliases": [
+        "sides",
+        "waist",
+        "core"
+      ]
+    },
+    {
+      "name": "Erectors",
+      "plain": "lower back",
+      "region": "core",
+      "diagram": [
+        "back"
+      ],
+      "aliases": [
+        "lower back",
+        "spinal erectors",
+        "back",
+        "core"
+      ]
+    },
+    {
+      "name": "Cardio",
+      "region": "cardio",
+      "diagram": [],
+      "aliases": [
+        "conditioning",
+        "endurance",
+        "heart",
+        "aerobic"
+      ]
+    },
+    {
+      "name": "Full body",
+      "region": "whole",
+      "diagram": [],
+      "aliases": [
+        "whole body",
+        "total body",
+        "compound"
+      ]
+    },
+    {
+      "name": "Mobility",
+      "region": "whole",
+      "diagram": [],
+      "aliases": [
+        "stretching",
+        "stretch",
+        "flexibility",
+        "warm-up"
+      ]
+    }
+  ],
   "zones": [
     {
       "id": "cardio",
@@ -51,7 +342,8 @@
         "secondary": [
           "Hamstrings",
           "Glutes",
-          "Core"
+          "Calves",
+          "Abs"
         ]
       },
       "steps": [
@@ -78,7 +370,8 @@
         ],
         "secondary": [
           "Hamstrings",
-          "Core"
+          "Calves",
+          "Abs"
         ]
       },
       "steps": [
@@ -106,7 +399,7 @@
         "secondary": [
           "Hamstrings",
           "Chest",
-          "Back"
+          "Upper back"
         ]
       },
       "steps": [
@@ -131,7 +424,8 @@
         ],
         "secondary": [
           "Hamstrings",
-          "Glutes"
+          "Glutes",
+          "Calves"
         ]
       },
       "steps": [
@@ -151,14 +445,15 @@
       "muscles": {
         "primary": [
           "Cardio",
-          "Back",
+          "Upper back",
+          "Lats",
           "Quads"
         ],
         "secondary": [
           "Glutes",
           "Hamstrings",
-          "Arms",
-          "Core"
+          "Biceps",
+          "Abs"
         ]
       },
       "steps": [
@@ -182,7 +477,8 @@
           "Glutes"
         ],
         "secondary": [
-          "Hamstrings"
+          "Hamstrings",
+          "Adductors"
         ]
       },
       "steps": [
@@ -224,7 +520,9 @@
         "primary": [
           "Hamstrings"
         ],
-        "secondary": []
+        "secondary": [
+          "Calves"
+        ]
       },
       "steps": [
         "Line your knees up with the pivot; pad just above your heels.",
@@ -242,10 +540,12 @@
       "zone": "machines",
       "muscles": {
         "primary": [
-          "Hips",
-          "Glutes"
+          "Abductors",
+          "Adductors"
         ],
-        "secondary": []
+        "secondary": [
+          "Glutes"
+        ]
       },
       "steps": [
         "Set the pads outside your knees for abduction (push out) or inside for adduction (squeeze in).",
@@ -264,11 +564,11 @@
       "muscles": {
         "primary": [
           "Lats",
-          "Back"
+          "Upper back"
         ],
         "secondary": [
-          "Arms",
-          "Shoulders"
+          "Biceps",
+          "Rear delts"
         ]
       },
       "steps": [
@@ -287,12 +587,12 @@
       "zone": "machines",
       "muscles": {
         "primary": [
-          "Back",
+          "Upper back",
           "Lats"
         ],
         "secondary": [
-          "Arms",
-          "Shoulders"
+          "Biceps",
+          "Rear delts"
         ]
       },
       "steps": [
@@ -314,8 +614,8 @@
           "Chest"
         ],
         "secondary": [
-          "Arms",
-          "Shoulders"
+          "Triceps",
+          "Front delts"
         ]
       },
       "steps": [
@@ -334,10 +634,11 @@
       "zone": "machines",
       "muscles": {
         "primary": [
-          "Shoulders"
+          "Front delts",
+          "Side delts"
         ],
         "secondary": [
-          "Arms",
+          "Triceps",
           "Chest"
         ]
       },
@@ -358,12 +659,13 @@
       "muscles": {
         "primary": [
           "Chest",
-          "Back",
+          "Upper back",
           "Quads"
         ],
         "secondary": [
-          "Shoulders",
-          "Arms",
+          "Front delts",
+          "Biceps",
+          "Triceps",
           "Glutes"
         ]
       },
@@ -385,12 +687,13 @@
       "muscles": {
         "primary": [
           "Chest",
-          "Back",
-          "Shoulders"
+          "Upper back",
+          "Side delts"
         ],
         "secondary": [
-          "Arms",
-          "Core"
+          "Biceps",
+          "Triceps",
+          "Abs"
         ]
       },
       "steps": [
@@ -410,11 +713,12 @@
       "muscles": {
         "primary": [
           "Chest",
-          "Back",
-          "Shoulders"
+          "Upper back",
+          "Front delts"
         ],
         "secondary": [
-          "Arms"
+          "Biceps",
+          "Triceps"
         ]
       },
       "steps": [
@@ -434,12 +738,13 @@
       "muscles": {
         "primary": [
           "Cardio",
-          "Arms",
-          "Shoulders"
+          "Front delts",
+          "Biceps",
+          "Triceps"
         ],
         "secondary": [
-          "Back",
-          "Core"
+          "Upper back",
+          "Abs"
         ]
       },
       "steps": [
@@ -460,12 +765,12 @@
         "primary": [
           "Quads",
           "Glutes",
-          "Full Body"
+          "Full body"
         ],
         "secondary": [
           "Hamstrings",
-          "Core",
-          "Back"
+          "Abs",
+          "Erectors"
         ]
       },
       "steps": [
@@ -488,12 +793,12 @@
         "primary": [
           "Hamstrings",
           "Glutes",
-          "Back"
+          "Erectors"
         ],
         "secondary": [
           "Quads",
-          "Core",
-          "Arms"
+          "Abs",
+          "Forearms"
         ]
       },
       "steps": [
@@ -513,13 +818,13 @@
       "zone": "cozy",
       "muscles": {
         "primary": [
-          "Full Body"
+          "Full body"
         ],
         "secondary": [
           "Chest",
-          "Back",
+          "Upper back",
           "Quads",
-          "Shoulders"
+          "Front delts"
         ]
       },
       "steps": [
@@ -538,12 +843,13 @@
       "zone": "cozy",
       "muscles": {
         "primary": [
-          "Arms",
-          "Shoulders"
+          "Biceps",
+          "Triceps",
+          "Side delts"
         ],
         "secondary": [
           "Chest",
-          "Back"
+          "Upper back"
         ]
       },
       "steps": [
@@ -566,8 +872,8 @@
         ],
         "secondary": [
           "Hamstrings",
-          "Hips",
-          "Back"
+          "Hip flexors",
+          "Erectors"
         ]
       },
       "steps": [
@@ -586,12 +892,13 @@
       "zone": "playground",
       "muscles": {
         "primary": [
-          "Full Body",
-          "Core"
+          "Full body",
+          "Abs",
+          "Obliques"
         ],
         "secondary": [
-          "Shoulders",
-          "Back",
+          "Front delts",
+          "Upper back",
           "Quads"
         ]
       },
@@ -609,13 +916,14 @@
       "zone": "playground",
       "muscles": {
         "primary": [
-          "Core",
-          "Full Body"
+          "Abs",
+          "Obliques",
+          "Full body"
         ],
         "secondary": [
           "Chest",
-          "Back",
-          "Shoulders"
+          "Upper back",
+          "Front delts"
         ]
       },
       "steps": [
@@ -634,13 +942,14 @@
       "zone": "free-weights",
       "muscles": {
         "primary": [
-          "Shoulders",
           "Chest",
-          "Arms"
+          "Side delts",
+          "Biceps",
+          "Triceps"
         ],
         "secondary": [
-          "Back",
-          "Core",
+          "Upper back",
+          "Abs",
           "Quads"
         ]
       },
@@ -663,8 +972,8 @@
           "Chest"
         ],
         "secondary": [
-          "Arms",
-          "Shoulders"
+          "Triceps",
+          "Front delts"
         ]
       },
       "steps": [
@@ -685,12 +994,13 @@
       "muscles": {
         "primary": [
           "Lats",
-          "Arms",
-          "Core"
+          "Biceps",
+          "Abs"
         ],
         "secondary": [
-          "Shoulders",
-          "Back"
+          "Forearms",
+          "Upper back",
+          "Rear delts"
         ]
       },
       "steps": [
@@ -709,14 +1019,14 @@
       "zone": "crossprey",
       "muscles": {
         "primary": [
-          "Full Body",
+          "Full body",
           "Quads",
           "Glutes"
         ],
         "secondary": [
-          "Back",
-          "Shoulders",
-          "Core"
+          "Erectors",
+          "Upper back",
+          "Abs"
         ]
       },
       "steps": [
@@ -735,12 +1045,13 @@
       "zone": "crossprey",
       "muscles": {
         "primary": [
-          "Full Body",
-          "Core"
+          "Full body",
+          "Abs"
         ],
         "secondary": [
-          "Shoulders",
-          "Lats"
+          "Lats",
+          "Front delts",
+          "Obliques"
         ]
       },
       "steps": [
@@ -760,11 +1071,12 @@
       "muscles": {
         "primary": [
           "Cardio",
-          "Full Body"
+          "Full body"
         ],
         "secondary": [
           "Quads",
-          "Arms"
+          "Biceps",
+          "Triceps"
         ]
       },
       "steps": [
