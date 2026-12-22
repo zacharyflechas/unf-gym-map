@@ -40,6 +40,7 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
             <p className="detail-kicker">{categoryLabel(machine)}</p>
             <h2 id="detail-title">{machine.name}</h2>
             {kindOf(machine) && <p className="detail-kind">{kindOf(machine).explain}</p>}
+            {machine.model && <p className="detail-kind">Model: {machine.model}</p>}
           </div>
           <button ref={closeRef} className="close-btn" onClick={onClose} aria-label="Close details">
             ✕
@@ -85,6 +86,17 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
               ))}
             </ol>
           </section>
+
+          {machine.focus?.length > 0 && (
+            <section className="card" aria-labelledby="focus-title">
+              <h3 id="focus-title">Focus</h3>
+              <ul className="tips">
+                {machine.focus.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {machine.tips?.length > 0 && (
             <section className="card" aria-labelledby="tips-title">

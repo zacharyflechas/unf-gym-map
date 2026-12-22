@@ -4,7 +4,9 @@
  *   { "regions":  [{ id, name }],                                   body regions: Lower body, Upper body, …
  *     "muscles":  [{ name, plain?, region, diagram, aliases }],       the muscle taxonomy (see muscleRegions.js)
  *     "categories": [{ id, name, kinds: [{ id, name, explain }] }],   Cardio, Machines (Selectorized, …), …
- *     "machines": [{ id, name, short, category, kind?, muscles: { primary, secondary }, steps, tips }] }
+ *     "machines": [{ id, name, short, category, kind?, model?, muscles: { primary, secondary }, steps, tips, focus? }] }
+ *       model – brand + model from the machine's plate (helps tell similar machines apart)
+ *       focus – short notes on biasing muscles, e.g. "Feet high and wide → more glutes"
  *
  * validateMachines() returns human-readable { errors, warnings }. It runs in `npm run validate`,
  * `npm run build` (prebuild), the editor's save endpoint, and the editor itself.
@@ -104,6 +106,8 @@ export function validateMachines(data) {
 
     if (!isTextList(m.steps) || m.steps.length === 0) errors.push(`${label}: needs at least one step (no empty steps).`);
     if (!isTextList(m.tips)) errors.push(`${label}: "tips" must be a list of text (it can be empty).`);
+    if (m.model !== undefined && !isText(m.model)) errors.push(`${label}: "model" must be text if it's there.`);
+    if (m.focus !== undefined && !isTextList(m.focus)) errors.push(`${label}: "focus" must be a list of text if it's there.`);
   });
 
   return { errors, warnings };

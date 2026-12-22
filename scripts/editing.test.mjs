@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DUPLICATE_OFFSET, MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from '../src/editor/editing.js';
 
 const items = [
-  { id: 'i001', name: 'Bench', x: 10, y: 20, rotation: 90, width: 4, depth: 5, status: 'sketch', notes: 'by the wall' },
+  { id: 'i001', name: 'Bench', x: 10, y: 20, rotation: 90, width: 4, depth: 5, status: 'verified', notes: 'by the wall' },
   { id: 'i002', name: 'Rack', x: 30.3, y: 40.7, rotation: 0, width: 6, depth: 8, status: 'guess', notes: '' },
   { id: 'i010', name: 'Desk', x: 0, y: 0, rotation: 0, width: 4, depth: 2, status: 'guess', notes: '' },
 ];
@@ -65,8 +65,8 @@ test('commonValue: the shared value, or MIXED', () => {
 });
 
 test('setFields sets the fields on the chosen items only', () => {
-  const next = setFields(items, ['i001', 'i010'], { status: 'photo-verified', area: 'Treadmills' });
-  assert.deepEqual(next.map((it) => it.status), ['photo-verified', 'guess', 'photo-verified']);
+  const next = setFields(items, ['i001', 'i010'], { status: 'verified', area: 'Treadmills' });
+  assert.deepEqual(next.map((it) => it.status), ['verified', 'guess', 'verified']);
   assert.equal(next[1], items[1]);
   assert.equal(next[0].name, 'Bench'); // other fields untouched
 });

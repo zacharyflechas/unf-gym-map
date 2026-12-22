@@ -26,9 +26,7 @@
 .ed-item { cursor: grab; }
 .ed-item rect, .ed-item ellipse { stroke-width: 0.35; fill-opacity: 0.45; }
 .ed-item.status-guess rect, .ed-item.status-guess ellipse { fill: var(--status-guess); stroke: var(--status-guess); }
-.ed-item.status-sketch rect, .ed-item.status-sketch ellipse { fill: var(--status-sketch); stroke: var(--status-sketch); }
-.ed-item.status-photo-verified rect, .ed-item.status-photo-verified ellipse,
-.ed-item.status-scan-verified rect, .ed-item.status-scan-verified ellipse { fill: var(--status-verified); stroke: var(--status-verified); }
+.ed-item.status-verified rect, .ed-item.status-verified ellipse { fill: var(--status-verified); stroke: var(--status-verified); }
 .ed-item.is-selected rect, .ed-item.is-selected ellipse { stroke: var(--color-accent); stroke-width: 0.9; fill-opacity: 0.75; }
 .ed-num { font-size: 2.2px; font-weight: 700; fill: var(--color-text); pointer-events: none; }
 .rotate-arm { stroke: var(--color-accent); stroke-width: 0.3; }
@@ -67,8 +65,7 @@
 .editor-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .dot.status-guess { background: var(--status-guess); }
-.dot.status-sketch { background: var(--status-sketch); }
-.dot.status-photo-verified, .dot.status-scan-verified { background: var(--status-verified); }
+.dot.status-verified { background: var(--status-verified); }
 
 /* Item names on the map: a halo keeps them readable over the floor and other items. */
 .ed-name { fill: var(--color-text); font-weight: 600; paint-order: stroke; stroke: var(--map-label-halo); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }

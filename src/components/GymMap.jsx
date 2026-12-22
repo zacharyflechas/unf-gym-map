@@ -37,7 +37,7 @@ const Items = memo(function Items({ items, matchedIds, filtering, selectedIds, o
     const selected = selectedIds.has(item.id);
     const w = item.width;
     const d = item.depth;
-    const round = item.type === 'round-item';
+    const round = item.shape === 'round';
     return (
       <g
         key={item.id}

@@ -5,7 +5,7 @@ import { checkSave } from './layout-save-plugin.mjs';
 import { layoutKey, normalizeLayout, validateLayout } from '../src/layoutSchema.js';
 import { machinesKey, validateMachines } from '../src/machineSchema.js';
 
-const item = { id: 'i001', name: 'Bench', type: 'machine', area: '', x: 10, y: 10, rotation: 0, width: 4, depth: 5, status: 'sketch', notes: '' };
+const item = { id: 'i001', name: 'Bench', shape: 'rect', area: '', x: 10, y: 10, rotation: 0, width: 4, depth: 5, status: 'guess', notes: '' };
 const meta = { version: 1, updated: '2026-12-22', source: 'sketch', units: 'ft', floor: '2F' };
 const machine = { id: 'leg-press', name: 'Leg Press', short: 'LP', category: 'machines', muscles: { primary: ['Quads'], secondary: [] }, steps: ['Push.'], tips: [] };
 const taxonomy = { regions: [{ id: 'lower', name: 'Lower body' }], muscles: [{ name: 'Quads', region: 'lower', diagram: ['quads'], aliases: [] }] };

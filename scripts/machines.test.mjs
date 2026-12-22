@@ -94,3 +94,9 @@ test('taxonomy: muscles need a known region and real diagram areas; regions and 
   assert.match(bad([], [...taxonomy.regions, { id: 'lower', name: 'Again' }])[0], /duplicate id/);
   assert.match(validateMachines({ zones: [], machines: [] }).errors[0], /"regions", "muscles", "categories"/);
 });
+
+test('model and focus are optional, but must be text / a list of text', () => {
+  assert.deepEqual(errorsFor({ model: 'Hammer Strength ISO-Lateral Leg Press', focus: ['Feet high and wide → more glutes'] }), []);
+  assert.match(errorsFor({ model: '' })[0], /"model"/);
+  assert.match(errorsFor({ focus: 'feet high' })[0], /"focus"/);
+});

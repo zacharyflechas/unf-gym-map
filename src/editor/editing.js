@@ -40,7 +40,7 @@ export function moveItems(items, starts, dx, dy) {
 
 /**
  * Copy the items with these ids (in id order), DUPLICATE_OFFSET feet right and down, with new ids.
- * Everything else is copied as-is (name, type, area, size, rotation, status, machine link, notes).
+ * Everything else is copied as-is (name, shape, area, size, rotation, status, machine link, notes).
  * Returns { items: the list with the copies added at the end, newIds }.
  */
 export function duplicateItems(items, ids) {
@@ -64,7 +64,7 @@ export function commonValue(items, field) {
 }
 
 /**
- * Bulk edit: set the same fields on every item with one of these ids (e.g. { status: 'sketch' }).
+ * Bulk edit: set the same fields on every item with one of these ids (e.g. { status: 'verified' }).
  * Returns `items` itself when nothing actually changes (so no undo step is added).
  */
 export function setFields(items, ids, changes) {

@@ -16,7 +16,8 @@
  * and in the browser console during `npm run dev`.
  */
 
-export const STATUS_VALUES = ['guess', 'sketch', 'photo-verified', 'scan-verified'];
+export const STATUS_VALUES = ['guess', 'verified']; // verified = checked in person (Zach's own photos / videos)
+export const SHAPE_VALUES = ['rect', 'round']; // how an item is drawn on the map
 export const SOURCE_VALUES = ['sketch', 'photos', 'scan'];
 export const FORMAT_VERSION = 1; // meta.version: bump only if the file format itself changes
 
@@ -97,6 +98,9 @@ export function validateLayout(raw, { machineIds = [], base = null } = {}) {
     if (!STATUS_VALUES.includes(item.status)) {
       errors.push(`${label}: status "${item.status}" is not one of ${STATUS_VALUES.join(', ')}.`);
     }
+
+    if (item.type !== undefined) errors.push(`${label}: uses the old "type" field; it is "shape" now (rect or round).`);
+    if (!SHAPE_VALUES.includes(item.shape)) errors.push(`${label}: shape "${item.shape}" is not one of ${SHAPE_VALUES.join(', ')}.`);
 
     for (const field of NUMBER_FIELDS) {
       if (typeof item[field] !== 'number' || !Number.isFinite(item[field])) {

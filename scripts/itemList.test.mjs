@@ -5,8 +5,8 @@ import { filterItems, nextUnlabeled, isUnlabeled, ALL, UNLABELED } from '../src/
 
 const items = [
   { id: 'i012', name: 'Unlabeled machine 12', status: 'guess' },
-  { id: 'i003', name: 'Unlabeled machine 3', status: 'sketch' },
-  { id: 'i076', name: 'Lat pull', status: 'sketch' },
+  { id: 'i003', name: 'Unlabeled machine 3', status: 'verified' },
+  { id: 'i076', name: 'Lat pull', status: 'verified' },
   { id: 'i038', name: 'DB rack 1', status: 'guess' },
   { id: 'i112', name: 'Unlabeled machine 112', status: 'guess' },
 ];
@@ -24,7 +24,7 @@ test('search matches name or id, ignoring case', () => {
 });
 
 test('status filter: a real status, or "unlabeled"', () => {
-  assert.deepEqual(ids(filterItems(items, { status: 'sketch' })), ['i003', 'i076']);
+  assert.deepEqual(ids(filterItems(items, { status: 'verified' })), ['i003', 'i076']);
   assert.deepEqual(ids(filterItems(items, { status: UNLABELED })), ['i003', 'i012', 'i112']);
   assert.deepEqual(ids(filterItems(items, { query: 'machine', status: 'guess' })), ['i012', 'i112']);
   assert.equal(filterItems(items, { status: ALL }).length, items.length);

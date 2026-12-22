@@ -16,7 +16,7 @@ import { usePanZoom } from '../usePanZoom.js';
 import { historyReducer, initialHistory } from './history.js';
 import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
 import { MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from './editing.js';
-import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
+import { FORMAT_VERSION, SHAPE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import './editor.css';
 
 // The build check searches dist/ for this exact string; it must only ever exist in editor code.
@@ -40,7 +40,6 @@ const FOCUS_ZOOM = 4; // zoom in at least this far (× whole floor) when jumping
 const MACHINE_IDS = MACHINES.map((m) => m.id);
 
 const round1 = (n) => Math.round(n * 10) / 10;
-const unique = (values) => [...new Set(values.filter(Boolean))].sort();
 const today = () => new Date().toISOString().slice(0, 10);
 const DRAFT_KEY = `layout-${level.id}-draft`; // unsaved edits, kept in localStorage for crash recovery only
 const SAVE_PATH = '/__layout-editor/save'; // must match SAVE_PATH in scripts/layout-save-plugin.mjs
@@ -54,8 +53,18 @@ function toFeet(svg, event) {
   return point.matrixTransform(svg.getScreenCTM().inverse());
 }
 
-/** Drafts saved before "zone" was renamed "area" (Spec 03 step 6) still use the old field. */
-const withAreas = (items) => items.map(({ zone, ...it }) => (zone === undefined || it.area !== undefined ? it : { ...it, area: zone }));
+/**
+ * Drafts saved by older versions of the editor use old fields: "zone" (now "area", Spec 03 step 6),
+ * "type" (now "shape") and the old statuses (step 7). Bring them up to date so a recovered draft passes the checks.
+ */
+const OLD_STATUS = { sketch: 'guess', 'photo-verified': 'verified', 'scan-verified': 'verified' };
+const withAreas = (items) =>
+  items.map(({ zone, type, ...it }) => ({
+    ...it,
+    ...(zone !== undefined && it.area === undefined ? { area: zone } : {}),
+    ...(type !== undefined && it.shape === undefined ? { shape: type === 'round-item' ? 'round' : 'rect' } : {}),
+    status: OLD_STATUS[it.status] ?? it.status,
+  }));
 
 function readDraft() {
   try {
@@ -120,7 +129,6 @@ export default function LayoutEditor() {
       const next = update(doc.items);
       return next === doc.items ? doc : { ...doc, items: next };
     }, group);
-  const setSource = (value) => change((doc) => ({ ...doc, source: value }));
   const [saved, setSaved] = useState(start.file); // what src/data/layout-<level>.json holds, as far as we know
   const [recovered, setRecovered] = useState(start.recovered);
   const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
@@ -340,7 +348,7 @@ export default function LayoutEditor() {
     const item = {
       id: nextId(items, 'i'),
       name: 'New item',
-      type: 'machine',
+      shape: 'rect',
       area: selected?.area ?? '',
       x: round1(view.x + view.width / 2),
       y: round1(view.y + view.height / 2),
@@ -465,14 +473,6 @@ export default function LayoutEditor() {
         <button onClick={discardChanges} disabled={!dirty}>
           Discard changes
         </button>
-        <label>
-          Source{' '}
-          <select value={source} onChange={(e) => setSource(e.target.value)}>
-            {SOURCE_VALUES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
         <button className="primary" onClick={save} disabled={!dirty || saveState.kind === 'saving'} title="Ctrl+S">
           {saveState.kind === 'saving' ? 'Saving…' : 'Save'}
         </button>
@@ -613,7 +613,7 @@ export default function LayoutEditor() {
                 transform={itemTransform(item)}
                 onPointerDown={(e) => startMove(e, item)}
               >
-                {item.type === 'round-item' ? (
+                {item.shape === 'round' ? (
                   <ellipse rx={item.width / 2} ry={item.depth / 2} />
                 ) : (
                   <rect x={-item.width / 2} y={-item.depth / 2} width={item.width} height={item.depth} />
@@ -742,8 +742,14 @@ export default function LayoutEditor() {
                 <input value={selected.name} required onChange={(e) => edit('name', e.target.value)} />
                 {!selected.name.trim() && <small className="bad">A name is required.</small>}
               </Field>
-              <Field label="Type">
-                <input list="types" value={selected.type} onChange={(e) => edit('type', e.target.value)} />
+              <Field label="Shape">
+                <select value={selected.shape} onChange={(e) => edit('shape', e.target.value)}>
+                  {SHAPE_VALUES.map((s) => (
+                    <option key={s} value={s}>
+                      {s === 'rect' ? 'rectangle' : 'round'}
+                    </option>
+                  ))}
+                </select>
               </Field>
               <Field label="Area">
                 <select value={selected.area ?? ''} onChange={(e) => edit('area', e.target.value)}>
@@ -779,11 +785,6 @@ export default function LayoutEditor() {
               </Field>
             </>
           )}
-          <datalist id="types">
-            {unique(items.map((it) => it.type)).map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
         </aside>
       </div>
     </div>
