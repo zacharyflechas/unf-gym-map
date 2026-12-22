@@ -35,10 +35,11 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 3. ✅ **Pipeline: the save endpoint writes `machines.json` too**, both files checked together, all-or-nothing; deleting a machine that items link to is refused.
 4. ✅ **Editor: bulk edit** of machine / zone / status for multi-selected items; "(mixed)" fields untouched; one undo step.
 5. **Data + pipeline: muscle taxonomy as data.** In `machines.json`: `regions` (Lower body, Upper body, Core, Cardio & conditioning, Full body / mobility) and `muscles` (e.g. Glutes, Quads, Hamstrings, Adductors, Calves, Chest, Lats, Upper back, Front / Side / Rear delts, Biceps, Triceps, Forearms, Abs, Obliques, Erectors, Hip flexors), each with its region, an optional everyday name (`plain`, e.g. Erectors → "lower back"), its muscle-diagram regions, and search aliases. The 30 machines' muscles are converted (I draft, Zach reviews; e.g. "Arms" split into Biceps / Triceps per machine). The checker, search and diagram read the taxonomy from data.
-6. **Data + site + editor: categories replace ZONES; areas become a data list.** `categories` in `machines.json` (Cardio, Selectorized machines, Plate-loaded machines, Cable, Free weights, Racks & platforms, Bodyweight & rig, Stretch & mobility), each with a legend color; every machine type gets one. The site's map color and legend come from the linked machine's category; unlinked items show grey as "Not identified yet". Item zones become **areas**, picked from an `areas` list in a data file (visitor-friendly names), still drawn as labels on the map. `legend.js` stops holding data. **Site change:** before/after screenshots for Zach before committing.
-7. **Data + editor: `type` → `shape`; add `model`, `focus`, `reviewed`.** Items keep only `shape` (rectangle or round). Machine types gain optional `model` (brand + model from the machine's plate), `focus` (short bias notes, e.g. "Feet high and wide → more glutes"; shown on the site), and `reviewed` (editor-only: "I've checked this info myself").
-8. **Editor: Layout | Machine info tabs** (built on steps 5–7). Machine info tab: searchable machine list (filter: not reviewed, not used on the map); form for name, short, category, model, muscles (picker grouped by region; primary / secondary), steps, tips and focus notes (editable lists: add, remove, ↑/↓ reorder), reviewed; "Used by N items on the map" with a jump to each item; Add machine, Delete machine. Live error count. Undo/redo switch to the tab where the undone change happened.
+6. **Data + site + editor: categories replace ZONES; areas become a data list.** `categories` in `machines.json`, 5 beginner-friendly ones: **Cardio**, **Machines**, **Free weights**, **Bodyweight & functional**, **Stretch & mobility**, each with a legend color (reusing today's colors). Categories can have **kinds**, shown in the panel only with a one-line explanation (e.g. "Machines · Plate-loaded: you add weight plates"): Machines → Selectorized, Plate-loaded, Cable; Free weights → Dumbbells, Barbells & racks, Benches. Every machine type gets a category; kinds stay blank until Zach fills them in. The site's map color and legend come from the linked machine's category; unlinked items show grey as "Not identified yet". Item `zone` is renamed `area`, picked from an `areas` list in the layout file (moved as-is), still drawn as labels on the map. `legend.js` stops holding data. **Site change:** before/after screenshots for Zach before committing. Muscles are *not* a category level: "Free weights → Lower body" is the category filter combined with a region filter (Spec 04).
+7. **Data + editor: `type` → `shape`; add `model` and `focus`; status becomes `guess | verified`.** Items keep only `shape` (rectangle or round). Machine types gain optional `model` (brand + model) and `focus` (short bias notes, e.g. "Feet high and wide → more glutes"; shown on the site). Item status is binary: `guess` or `verified` (old "sketch" → guess; "photo-verified" / "scan-verified" → verified). The layout-wide Source dropdown is removed from the editor.
+8. **Editor: Layout | Machine info tabs** (built on steps 5–7). Machine info tab: searchable machine list (filter: not used on the map); form for name, short, category, kind, model, muscles (picker grouped by region; primary / secondary), steps, tips and focus notes (editable lists: add, remove, ↑/↓ reorder); "Used by N items on the map" with a jump to each item; Add machine, Delete machine. Live error count. Undo/redo switch to the tab where the undone change happened.
 9. **Editor: live preview** of the site's real detail panel (`MachineDetail`) next to the form.
+10. **Data + site + editor: machine photos** (needed before the early spring 2027 gym visit; can be built on the laptop). In the Machine info tab, "Add photo": the browser resizes and compresses it (WebP; a panel size and a ~2000 px size for tap-to-zoom, so placards stay readable), which also strips GPS/device data; Save writes it to `public/machines/`. `photos: [{ file, alt }]` on the machine type, alt text required. On the site: shown in the detail panel, loaded only when the panel opens, tap to view full screen and zoom. Editor: a **shot list** (machine types with no photo yet, with their item numbers) and a "no photo yet" filter.
 
 ## Decisions (Zach, 2026-12-22)
 - **One Save, one undo.** Ctrl+S saves whatever changed (layout, machines, or both). Ctrl+Z undoes the last edit on either tab. One "unsaved changes" marker, one crash-recovery draft.
@@ -53,7 +54,27 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 - **Site change in step 6: yes**, with before/after screenshots first.
 - **Erectors, not "Lower back"**: real names teach; the everyday name is shown next to it on the site ("Erectors (lower back)") and is a search word. Same pattern for Quads, Hamstrings, Lats, delts, Adductors, Abductors, Obliques, Hip flexors.
 - **Hip flexors** added (stretch area; a common myth topic).
+- **Categories: 5 for beginners, with kinds underneath** (Machines → Selectorized / Plate-loaded / Cable; Free weights → Dumbbells / Barbells & racks / Benches). Racks and benches are free weights.
+- **Each different machine is its own type** (e.g. several leg presses with different modalities → several types, each with its own kind and model).
+- **Status is binary: guess or verified.** Everything Zach enters over break is verified from Zach's own photos and videos; machines Zach isn't sure of aren't added. No "reviewed" flag.
+- **Grey map is fine:** work stays on the branch until most items are identified, then merges to main.
+- **Photos: yes** (step 10), for identifying machines at the gym.
 - **Involvement:** before each step, a plain explanation of what changes and why, then approval; after each step, test steps to click through.
+
+## Timeline
+| When | What | Needs |
+|---|---|---|
+| Dec 22–23, 2026 (desktop) | Finish the editor: steps 6–8 essential, 9 if time allows | — |
+| Before leaving (~Dec 24) | **Push `editor-upgrades`** (backup; doesn't deploy). Save all editor edits first (drafts live in the browser). Copy `dev-assets/` to the laptop by hand (git-ignored on purpose) | — |
+| Winter break (laptop) | Enter every machine: placement, name, category, kind, model, muscles, steps, tips, focus; status verified | steps 6–8 |
+| Before spring semester | Build step 10 (photos) on the laptop | — |
+| Early spring 2027 (gym visit) | Photograph every machine: approach view + model plate / placard; staff permission first | step 10 |
+| After the visit | Import photos, **redo the areas (TODO)**, merge to main → live | — |
+
+## TODO (later)
+- [ ] **Redo all the map areas** once every machine is added (they were moved as-is in step 6). Before going live.
+- [ ] Fill in each machine's **kind**, and split catch-all types (e.g. several leg presses, "Plate-loaded Machines", "Cable station") into real machines.
+- [ ] Photo shoot checklist: ask staff for permission; no people, faces or screens in frame; no UNF logos (equipment brand logos are fine); no flash; don't shoot toward windows; per machine, shoot the model plate first, then the approach view.
 
 ## Defaults (change any of these by saying so)
 - Muscle names come from the taxonomy list, so a typo can't break the muscle diagram or search.
@@ -86,11 +107,12 @@ Videos (removed in cuts-v1), per-machine source/confidence notes in the UI (remo
 - [x] Bulk edit sets machine / zone / status on all selected items in one undo step; "(mixed)" fields are untouched
 - [ ] Every muscle belongs to one region; searching an alias ("abs", "triceps") finds the right machines; the muscle diagram still matches
 - [ ] Map color and legend come from categories; unlinked items are grey; area labels still show; screenshots approved
-- [ ] Items have `shape` only; machine types can hold `model`, `focus`, `reviewed`; `reviewed` never reaches the site
+- [ ] Items have `shape` only and status guess | verified; machine types can hold `model` and `focus`
 - [ ] One Ctrl+S saves both files when both changed; the unsaved marker covers both
 - [ ] Ctrl+Z / Ctrl+Shift+Z work across both tabs and switch to the tab the change was on; crash recovery restores both
 - [ ] A machine id can't be changed after creation; deleting a linked machine is blocked with the item list
 - [ ] The preview matches the site's detail panel
+- [ ] Photos: resized, GPS stripped, alt text required; tap to zoom keeps placards readable; shot list shows machines without photos
 - [ ] `npm run build` still passes the dist check: no editor code, no save endpoint, no plan image in `dist/`
 - [ ] `npm run validate` and `npm test` pass after every step
 
