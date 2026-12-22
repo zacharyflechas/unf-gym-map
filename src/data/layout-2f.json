@@ -1,14 +1,4 @@
 {
-  "meta": {
-    "version": 1,
-    "updated": null,
-    "source": "sketch",
-    "units": "ft",
-    "floor": "2F",
-    "about": "Stage A layout of the DDFC 2nd floor. Positions come from a hand sketch mapped onto the traced official floor plan; they are approximate until verified (Stage C).",
-    "coordinates": "x, y = item center in feet from the top-left of the base map. rotation = degrees clockwise (wall alignment only; facing direction not known yet). width runs along the item's own x-axis, depth along its y-axis.",
-    "scale": "ESTIMATE: 28 ft per column bay. Will be corrected once one wall is taped/paced."
-  },
   "areas": [
     "Cozy Corner",
     "North-west strip (by rooms)",
@@ -25,6 +15,16 @@
     "Leg machines + bikes (cardio edge)",
     "Stretch area"
   ],
+  "meta": {
+    "version": 1,
+    "updated": "2026-12-22",
+    "source": "sketch",
+    "units": "ft",
+    "floor": "2F",
+    "about": "Stage A layout of the DDFC 2nd floor. Positions come from a hand sketch mapped onto the traced official floor plan; they are approximate until verified (Stage C).",
+    "coordinates": "x, y = item center in feet from the top-left of the base map. rotation = degrees clockwise (wall alignment only; facing direction not known yet). width runs along the item's own x-axis, depth along its y-axis.",
+    "scale": "ESTIMATE: 28 ft per column bay. Will be corrected once one wall is taped/paced."
+  },
   "items": [
     {
       "id": "i001",
@@ -1188,16 +1188,17 @@
     },
     {
       "id": "i094",
-      "name": "\"Cr\" 3",
+      "name": "Donkey Calf Raise",
       "shape": "rect",
       "area": "Machines center",
-      "x": 395.9,
-      "y": 144.1,
-      "rotation": 17,
+      "x": 396.6,
+      "y": 143.5,
+      "rotation": 6,
       "width": 4,
       "depth": 5,
       "notes": "Box labeled \"Cr\" on sketch; name is my reading of the abbreviation.",
-      "status": "guess"
+      "status": "verified",
+      "machineId": "donkey-calf-raise"
     },
     {
       "id": "i095",
