@@ -1,7 +1,7 @@
 // Tests for the layout editor's group edits (src/editor/editing.js). Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DUPLICATE_OFFSET, duplicateItems, moveItems, nextId, toggleId } from '../src/editor/editing.js';
+import { DUPLICATE_OFFSET, MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from '../src/editor/editing.js';
 
 const items = [
   { id: 'i001', name: 'Bench', x: 10, y: 20, rotation: 90, width: 4, depth: 5, status: 'sketch', notes: 'by the wall' },
@@ -55,4 +55,22 @@ test('duplicateItems with nothing selected changes nothing', () => {
   const { items: next, newIds } = duplicateItems(items, []);
   assert.deepEqual(next, items);
   assert.deepEqual(newIds, []);
+});
+
+test('commonValue: the shared value, or MIXED', () => {
+  assert.equal(commonValue(items.slice(1), 'status'), 'guess');
+  assert.equal(commonValue(items, 'status'), MIXED);
+  assert.equal(commonValue([items[0], { ...items[1], machineId: undefined }], 'machineId'), undefined); // both unlinked
+  assert.equal(commonValue([], 'status'), MIXED);
+});
+
+test('setFields sets the fields on the chosen items only', () => {
+  const next = setFields(items, ['i001', 'i010'], { status: 'photo-verified', zone: 'Cardio' });
+  assert.deepEqual(next.map((it) => it.status), ['photo-verified', 'guess', 'photo-verified']);
+  assert.equal(next[1], items[1]);
+  assert.equal(next[0].name, 'Bench'); // other fields untouched
+});
+
+test('setFields with nothing to change returns the same list (no undo step)', () => {
+  assert.equal(setFields(items, ['i002', 'i010'], { status: 'guess' }), items);
 });

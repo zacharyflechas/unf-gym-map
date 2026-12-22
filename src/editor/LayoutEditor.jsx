@@ -15,7 +15,7 @@ import { itemTransform } from '../layout.js';
 import { usePanZoom } from '../usePanZoom.js';
 import { historyReducer, initialHistory } from './history.js';
 import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
-import { duplicateItems, moveItems, nextId, toggleId } from './editing.js';
+import { MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from './editing.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
@@ -349,6 +349,13 @@ export default function LayoutEditor() {
   }
   duplicateRef.current = duplicateSelected;
 
+  // ---------- bulk edit: set machine / zone / status on every selected item ----------
+  const MIXED_OPTION = '__mixed__'; // a select's value while the selected items disagree
+  const bulkValue = (field) => commonValue(selectedItems, field);
+  /** One change to many items is one undo step (typing a zone merges, like any field). */
+  const bulkSet = (field, value) =>
+    changeItems((prev) => setFields(prev, selection, { [field]: value }), `bulk-${field}-${selection.join()}`);
+
   function deleteSelected() {
     if (selectedItems.length === 0) return; // no "are you sure?": Ctrl+Z brings them back
     changeItems((prev) => prev.filter((it) => !selection.includes(it.id)));
@@ -649,6 +656,51 @@ export default function LayoutEditor() {
             <>
               <h2>{selectedItems.length} items selected</h2>
               <p className="hint-dark">Drag any of them to move them together. Arrow keys nudge all of them. Shift+click adds or removes one.</p>
+              <p className="hint-dark">
+                Changing a field below sets it on all {selectedItems.length}. <em>(mixed)</em> means they differ now; it stays that way
+                unless you change it.
+              </p>
+              <Field label="Machine info (muscles, how-to)">
+                <select
+                  value={bulkValue('machineId') === MIXED ? MIXED_OPTION : (bulkValue('machineId') ?? '')}
+                  onChange={(e) => bulkSet('machineId', e.target.value || undefined)}
+                >
+                  {bulkValue('machineId') === MIXED && (
+                    <option value={MIXED_OPTION} disabled>
+                      (mixed)
+                    </option>
+                  )}
+                  <option value="">none</option>
+                  {MACHINES.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Zone">
+                <input
+                  list="zones"
+                  value={bulkValue('zone') === MIXED ? '' : (bulkValue('zone') ?? '')}
+                  placeholder={bulkValue('zone') === MIXED ? '(mixed)' : ''}
+                  onChange={(e) => bulkSet('zone', e.target.value)}
+                />
+              </Field>
+              <Field label="Status">
+                <select
+                  value={bulkValue('status') === MIXED ? MIXED_OPTION : bulkValue('status')}
+                  onChange={(e) => bulkSet('status', e.target.value)}
+                >
+                  {bulkValue('status') === MIXED && (
+                    <option value={MIXED_OPTION} disabled>
+                      (mixed)
+                    </option>
+                  )}
+                  {STATUS_VALUES.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </Field>
               <div className="multi-actions">
                 <button onClick={duplicateSelected}>Duplicate (Ctrl+D)</button>
                 <button onClick={deleteSelected}>Delete {selectedItems.length} items</button>

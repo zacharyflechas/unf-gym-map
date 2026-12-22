@@ -54,3 +54,25 @@ export function duplicateItems(items, ids) {
   }
   return { items: next, newIds };
 }
+
+/** Bulk edit: the value every one of these items has for `field`, or MIXED when they differ. */
+export const MIXED = Symbol('mixed');
+export function commonValue(items, field) {
+  if (items.length === 0) return MIXED;
+  const first = items[0][field];
+  return items.every((it) => it[field] === first) ? first : MIXED;
+}
+
+/**
+ * Bulk edit: set the same fields on every item with one of these ids (e.g. { status: 'sketch' }).
+ * Returns `items` itself when nothing actually changes (so no undo step is added).
+ */
+export function setFields(items, ids, changes) {
+  let changed = false;
+  const next = items.map((it) => {
+    if (!ids.includes(it.id) || Object.entries(changes).every(([k, v]) => it[k] === v)) return it;
+    changed = true;
+    return { ...it, ...changes };
+  });
+  return changed ? next : items;
+}
