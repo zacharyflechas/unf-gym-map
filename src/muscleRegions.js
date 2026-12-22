@@ -3,7 +3,7 @@
  * `muscles` from gymData.js. Plain JS so it can be tested: scripts/muscles.test.mjs.
  */
 
-/** Muscle names in gymData.js → body regions. "Cardio" and "Mobility" have no region (shown as text). */
+/** Muscle names in machines.json → body regions. "Cardio" and "Mobility" have no region (shown as text). */
 export const REGIONS_FOR_MUSCLE = {
   Quads: ['quads'],
   Hamstrings: ['hamstrings'],
@@ -15,7 +15,11 @@ export const REGIONS_FOR_MUSCLE = {
   Shoulders: ['shoulders'],
   Arms: ['arms'],
   Core: ['core'],
+  Calves: ['calves'],
 };
+
+/** Every muscle name a machine may list (machines.json). The editor offers these; the checker refuses others. */
+export const KNOWN_MUSCLES = [...Object.keys(REGIONS_FOR_MUSCLE), 'Cardio', 'Mobility', 'Full Body'];
 export const ALL_REGIONS = ['shoulders', 'chest', 'core', 'arms', 'hips', 'quads', 'calves', 'back', 'lats', 'glutes', 'hamstrings'];
 
 /**
