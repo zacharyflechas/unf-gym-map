@@ -53,7 +53,7 @@ export function pointInPolygon([x, y], polygon) {
 /**
  * Check a layout file.
  *   raw        – the parsed JSON, any accepted shape
- *   machineIds – ids from gymData.js MACHINES (an item's machineId must be one of them)
+ *   machineIds – ids from src/data/machines.json (an item's machineId must be one of them)
  *   base       – the matching base-<level>.json; items outside base.outline (and base.balcony) give a warning
  *   knownZones – zone names the map legend knows (src/legend.js); other zones give a warning
  */
@@ -100,7 +100,7 @@ export function validateLayout(raw, { machineIds = [], base = null, knownZones =
     if (item.width <= 0 || item.depth <= 0) errors.push(`${label}: width and depth must be bigger than 0.`);
 
     if (item.machineId !== undefined && !machineIds.includes(item.machineId)) {
-      errors.push(`${label}: machineId "${item.machineId}" is not a machine in src/data/gymData.js.`);
+      errors.push(`${label}: machineId "${item.machineId}" is not a machine in src/data/machines.json.`);
     }
 
     if (knownZones && item.zone && !knownZones.includes(item.zone)) {

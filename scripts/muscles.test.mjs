@@ -11,7 +11,7 @@ test('primary beats secondary, Full Body fills the rest lightly', () => {
   assert.equal(levels.calves, 'secondary');
 });
 
-test('every muscle name used in gymData is known (or is Cardio / Mobility / Full Body)', () => {
+test('every muscle name used in machines.json is known (or is Cardio / Mobility / Full Body)', () => {
   const names = new Set(MACHINES.flatMap((m) => [...m.muscles.primary, ...m.muscles.secondary]));
   for (const n of names) assert.ok(REGIONS_FOR_MUSCLE[n] || ['Cardio', 'Mobility', 'Full Body'].includes(n), n);
 });
