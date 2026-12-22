@@ -15,6 +15,7 @@ import { itemTransform } from '../layout.js';
 import { usePanZoom } from '../usePanZoom.js';
 import { historyReducer, initialHistory } from './history.js';
 import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
+import { duplicateItems, moveItems, nextId, toggleId } from './editing.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
@@ -77,12 +78,6 @@ function loadStart() {
   };
 }
 
-/** Next free id with the given prefix, e.g. "i172" when the highest id is "i171". */
-function nextId(items, prefix) {
-  const numbers = items.map((it) => Number(it.id.replace(/\D/g, '')) || 0);
-  return `${prefix}${String(Math.max(0, ...numbers) + 1).padStart(3, '0')}`;
-}
-
 /** Where an underlay image sits on the map, in feet. Height follows the image's own aspect ratio. */
 function defaultPlacement(name, view) {
   return KNOWN_PLACEMENTS[name] ?? { x: view.x, y: view.y, width: view.width };
@@ -115,7 +110,7 @@ export default function LayoutEditor() {
   const [saved, setSaved] = useState(start.file); // what src/data/layout-<level>.json holds, as far as we know
   const [recovered, setRecovered] = useState(start.recovered);
   const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
-  const [selectedId, setSelectedId] = useState(null);
+  const [selection, setSelection] = useState([]); // selected item ids; Shift+click adds/removes, the last one is "current"
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState(ALL);
   const [showNames, setShowNames] = useState(false);
@@ -134,9 +129,12 @@ export default function LayoutEditor() {
   // so dragging stays exact at every zoom.
   const pz = usePanZoom(view, { maxZoom: EDITOR_MAX_ZOOM });
   const svgRef = pz.svgRef;
-  const drag = useRef(null); // while dragging: { mode: 'move', id, dx, dy } or { mode: 'rotate', id }
+  const drag = useRef(null); // while dragging: { mode: 'move', from, starts, … } or { mode: 'rotate', id }
 
-  const selected = items.find((it) => it.id === selectedId) ?? null;
+  const selectedItems = items.filter((it) => selection.includes(it.id)); // (an undo may have removed some)
+  const selected = selectedItems.length === 1 ? selectedItems[0] : null; // the right panel edits one item at a time
+  const currentId = selection.at(-1) ?? null;
+  const select = (id) => setSelection(id ? [id] : []);
   const listed = filterItems(items, { query, status: statusFilter });
   const unlabeledCount = items.filter(isUnlabeled).length;
   const savedKey = layoutKey(saved.items, saved.source);
@@ -194,12 +192,27 @@ export default function LayoutEditor() {
   const editNumber = (field) => (e) => edit(field, e.target.value === '' ? 0 : Number(e.target.value));
 
   // ---------- drag to move, drag the handle to rotate ----------
+  // Shift+click adds/removes an item. Dragging any selected item moves the whole selection together.
   function startMove(e, item) {
     e.stopPropagation(); // don't let the map background deselect it
-    setSelectedId(item.id);
-    const p = toFeet(svgRef.current, e);
-    // remember where on the item we grabbed it, so it doesn't jump to the pointer
-    drag.current = { mode: 'move', id: item.id, dx: p.x - item.x, dy: p.y - item.y, group: `drag-${e.timeStamp}` };
+    let ids;
+    if (e.shiftKey) {
+      ids = toggleId(selection, item.id);
+      setSelection(ids);
+      if (!ids.includes(item.id)) return; // it was just taken out: nothing to drag
+    } else {
+      ids = selection.includes(item.id) ? selection : [item.id];
+      if (ids !== selection) setSelection(ids);
+    }
+    drag.current = {
+      mode: 'move',
+      from: toFeet(svgRef.current, e), // where the pointer went down, in feet
+      starts: items.filter((it) => ids.includes(it.id)).map(({ id, x, y }) => ({ id, x, y })),
+      group: `drag-${e.timeStamp}`, // a whole drag = one undo step
+      // a plain click (no drag) on one item of a group selects just that item, on pointer up
+      clickSelects: !e.shiftKey && ids.length > 1 ? item.id : null,
+      moved: false,
+    };
     svgRef.current.setPointerCapture(e.pointerId); // keep getting moves even if the pointer leaves the item
   }
 
@@ -216,7 +229,8 @@ export default function LayoutEditor() {
     if (!d) return pz.handlers.onPointerMove(e);
     const p = toFeet(svgRef.current, e);
     if (d.mode === 'move') {
-      updateItem(d.id, { x: round1(p.x - d.dx), y: round1(p.y - d.dy) }, d.group);
+      d.moved ||= Math.abs(p.x - d.from.x) >= 0.05 || Math.abs(p.y - d.from.y) >= 0.05;
+      changeItems((prev) => moveItems(prev, d.starts, p.x - d.from.x, p.y - d.from.y), d.group);
     } else {
       const item = items.find((it) => it.id === d.id);
       // Angle from the item's center to the pointer. +90 because the handle sits straight "up" (-y) at 0°.
@@ -227,30 +241,32 @@ export default function LayoutEditor() {
   }
 
   function onPointerUp(e) {
-    if (drag.current) {
+    const d = drag.current;
+    if (d) {
+      if (d.mode === 'move' && !d.moved && d.clickSelects) select(d.clickSelects);
       drag.current = null;
       return;
     }
     pz.handlers.onPointerUp(e);
-    if (!pz.wasDrag()) setSelectedId(null); // a click (not a pan) on empty map deselects
+    if (!pz.wasDrag() && !e.shiftKey) select(null); // a click (not a pan) on empty map deselects
   }
 
   // ---------- select an item and glide the map to it (list rows, "Next unlabeled") ----------
   function focusItem(item) {
-    setSelectedId(item.id);
+    select(item.id);
     const fitScale = pz.scale / pz.zoomFactor;
     pz.animateTo({ cx: item.x, cy: item.y, scale: Math.max(pz.scale, fitScale * FOCUS_ZOOM) });
   }
 
   function goNextUnlabeled() {
-    const next = nextUnlabeled(items, selectedId);
+    const next = nextUnlabeled(items, currentId);
     if (next) focusItem(next);
   }
 
   // Keep the selected row visible in the list, also when it was picked on the map.
   useEffect(() => {
-    listRef.current?.querySelector(`[data-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [selectedId]);
+    listRef.current?.querySelector(`[data-id="${currentId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [currentId]);
 
   // ---------- + / - zoom, 0 fits the whole floor, N = next unlabeled (when not typing in a field) ----------
   const shortcuts = useRef(null);
@@ -267,30 +283,35 @@ export default function LayoutEditor() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // ---------- arrow keys nudge the selected item ----------
+  // ---------- arrow keys nudge the selected item(s) ----------
   useEffect(() => {
     function onKey(e) {
-      if (!selectedId || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (selection.length === 0 || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       const step = e.shiftKey ? BIG_NUDGE : NUDGE;
       const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const move = moves[e.key];
       if (!move) return;
       e.preventDefault(); // stop the page from scrolling
-      // quick repeated nudges of one item are one undo step
+      // quick repeated nudges of the same selection are one undo step
       changeItems(
-        (prev) => prev.map((it) => (it.id === selectedId ? { ...it, x: round1(it.x + move[0]), y: round1(it.y + move[1]) } : it)),
-        `nudge-${selectedId}`,
+        (prev) => prev.map((it) => (selection.includes(it.id) ? { ...it, x: round1(it.x + move[0]), y: round1(it.y + move[1]) } : it)),
+        `nudge-${selection.join()}`,
       );
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId]);
+  }, [selection]);
 
-  // ---------- undo / redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y). Also inside text fields, so one history covers everything. ----------
+  // ---------- Ctrl+Z undo, Ctrl+Shift+Z (or Ctrl+Y) redo, Ctrl+D duplicate. Also inside text fields, so one history covers everything. ----------
+  const duplicateRef = useRef(null);
   useEffect(() => {
     function onKey(e) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const key = e.key.toLowerCase();
+      if (key === 'd') {
+        e.preventDefault(); // (the browser's own Ctrl+D is "bookmark this page")
+        return duplicateRef.current();
+      }
       const type = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
       if (!type) return;
       e.preventDefault();
@@ -316,20 +337,29 @@ export default function LayoutEditor() {
       notes: '',
     };
     changeItems((prev) => [...prev, item]);
-    setSelectedId(item.id);
+    select(item.id);
   }
 
+  /** Copy the selected item(s) a little to the right and down; the copies become the selection, ready to drag. */
+  function duplicateSelected() {
+    if (selectedItems.length === 0) return;
+    const { items: next, newIds } = duplicateItems(items, selection);
+    changeItems(() => next);
+    setSelection(newIds);
+  }
+  duplicateRef.current = duplicateSelected;
+
   function deleteSelected() {
-    if (!selected) return; // no "are you sure?": Ctrl+Z brings it back
-    changeItems((prev) => prev.filter((it) => it.id !== selected.id));
-    setSelectedId(null);
+    if (selectedItems.length === 0) return; // no "are you sure?": Ctrl+Z brings them back
+    changeItems((prev) => prev.filter((it) => !selection.includes(it.id)));
+    select(null);
   }
 
   function discardChanges() {
     if (!window.confirm(`Throw away all unsaved edits and go back to src/data/layout-${level.id}.json?`)) return;
     change(() => saved); // undoable too
     setRecovered(null);
-    setSelectedId(null);
+    select(null);
   }
 
   /** The whole layout file: a meta block with today's date, plus the items. */
@@ -404,8 +434,11 @@ export default function LayoutEditor() {
           Redo
         </button>
         <button onClick={addItem}>Add item</button>
-        <button onClick={deleteSelected} disabled={!selected}>
-          Delete item
+        <button onClick={duplicateSelected} disabled={selectedItems.length === 0} title="Ctrl+D">
+          Duplicate
+        </button>
+        <button onClick={deleteSelected} disabled={selectedItems.length === 0}>
+          Delete{selectedItems.length > 1 ? ` ${selectedItems.length} items` : ' item'}
         </button>
         <button onClick={discardChanges} disabled={!dirty}>
           Discard changes
@@ -479,7 +512,7 @@ export default function LayoutEditor() {
             </label>
           ))}
         <span className="hint">
-          Ctrl+S saves · Ctrl+Z undo, Ctrl+Shift+Z redo · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
+          Ctrl+S saves · Ctrl+Z undo, Ctrl+Shift+Z redo · Ctrl+D duplicate · Shift+click multi-select · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
           15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft) · N = next unlabeled
         </span>
       </div>
@@ -513,7 +546,11 @@ export default function LayoutEditor() {
           <ul ref={listRef}>
             {listed.map((it) => (
               <li key={it.id}>
-                <button data-id={it.id} className={it.id === selectedId ? 'is-selected' : ''} onClick={() => focusItem(it)}>
+                <button
+                  data-id={it.id}
+                  className={selection.includes(it.id) ? 'is-selected' : ''}
+                  onClick={(e) => (e.shiftKey ? setSelection(toggleId(selection, it.id)) : focusItem(it))}
+                >
                   <span className={`dot status-${it.status}`} title={it.status} />
                   <span className="num">{idNumber(it)}</span>
                   <span className="name">{it.name}</span>
@@ -550,7 +587,7 @@ export default function LayoutEditor() {
               <g
                 key={item.id}
                 data-id={item.id}
-                className={`ed-item status-${item.status} ${item.id === selectedId ? 'is-selected' : ''}`}
+                className={`ed-item status-${item.status} ${selection.includes(item.id) ? 'is-selected' : ''}`}
                 transform={itemTransform(item)}
                 onPointerDown={(e) => startMove(e, item)}
               >
@@ -608,8 +645,24 @@ export default function LayoutEditor() {
         </div>
 
         <aside className="editor-panel">
-          {!selected ? (
-            <p>Click an item to edit it. Numbers match questions-2f.md.</p>
+          {selectedItems.length > 1 ? (
+            <>
+              <h2>{selectedItems.length} items selected</h2>
+              <p className="hint-dark">Drag any of them to move them together. Arrow keys nudge all of them. Shift+click adds or removes one.</p>
+              <div className="multi-actions">
+                <button onClick={duplicateSelected}>Duplicate (Ctrl+D)</button>
+                <button onClick={deleteSelected}>Delete {selectedItems.length} items</button>
+              </div>
+              <ul className="multi-list">
+                {selectedItems.map((it) => (
+                  <li key={it.id}>
+                    {idNumber(it)} · {it.name}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : !selected ? (
+            <p>Click an item to edit it. Shift+click to select more than one. Numbers match questions-2f.md.</p>
           ) : (
             <>
               <h2>{selected.id}</h2>

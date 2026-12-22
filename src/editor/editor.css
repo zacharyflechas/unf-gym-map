@@ -72,3 +72,9 @@
 
 /* Item names on the map: a halo keeps them readable over the floor and other items. */
 .ed-name { fill: var(--color-text); font-weight: 600; paint-order: stroke; stroke: var(--map-label-halo); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+
+/* Several items selected: the right panel shows a summary and group actions instead of the fields. */
+.hint-dark { font-size: var(--text-sm); color: var(--color-text-soft); }
+.multi-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-3); }
+.multi-actions button { padding: 6px var(--space-3); border: 1px solid var(--color-muted); border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.multi-list { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); }
