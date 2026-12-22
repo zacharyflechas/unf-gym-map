@@ -1,27 +1,27 @@
 /**
- * Map legend: the zone groups you can tap to filter the map. Each group lists the `zone` names used
- * in the layout files. A zone that isn't listed here shows under "Other" (`npm run validate` warns
- * about it), so renaming a zone in the editor never breaks the map.
- * Colors: --zone-<id> in tokens.css.
+ * Map legend: the equipment categories you can tap to filter the map (Cardio, Machines, …), from
+ * src/data/machines.json. A map item takes the category of the machine it links to (machineId);
+ * items not linked yet show grey as "Not identified yet". Colors: --cat-<id> in tokens.css.
  */
-export const LEGEND = [
-  { id: 'cardio', label: 'Cardio', zones: ['Treadmills', 'Ellipticals', 'Cardio / StairMasters'] },
-  {
-    id: 'machines',
-    label: 'Machines',
-    zones: ['Machines center', 'Free weights / machines (west block)', 'North-west strip (by rooms)', 'Leg machines + bikes (cardio edge)'],
-  },
-  { id: 'free-weights', label: 'Free weights', zones: ['DB racks / free weights'] },
-  { id: 'racks', label: 'Racks', zones: ['Rack row (r1-r13)'] },
-  { id: 'rig', label: 'Rig & bars', zones: ['Monkey bar / rig area', 'Bar stations (center)'] },
-  { id: 'stretch', label: 'Cozy & stretch', zones: ['Cozy Corner', 'Stretch area', 'Warm-up'] },
-  { id: 'other', label: 'Other', zones: ['Desk'] },
-];
+import { CATEGORIES, MACHINES } from './data/gymData.js';
 
-const OTHER = LEGEND[LEGEND.length - 1];
+export const NOT_IDENTIFIED = { id: 'none', label: 'Not identified yet' };
+export const LEGEND = [...CATEGORIES.map((c) => ({ id: c.id, label: c.name })), NOT_IDENTIFIED];
 
-/** The legend group for a layout item (by its zone name). */
-export const legendGroupOf = (item) => LEGEND.find((g) => g.zones.includes(item.zone)) ?? OTHER;
+const machineById = new Map(MACHINES.map((m) => [m.id, m]));
 
-/** Every zone name the legend knows about (used by the validator). */
-export const KNOWN_ZONES = LEGEND.flatMap((g) => g.zones);
+/** The legend group (category) for a layout item, from the machine it links to. */
+export const legendGroupOf = (item) => LEGEND.find((g) => g.id === machineById.get(item.machineId)?.category) ?? NOT_IDENTIFIED;
+
+/** A machine's kind within its category (e.g. Plate-loaded), or null. */
+export function kindOf(machine) {
+  const category = CATEGORIES.find((c) => c.id === machine.category);
+  return category?.kinds.find((k) => k.id === machine.kind) ?? null;
+}
+
+/** "Machines · Plate-loaded", or just "Cardio" when there's no kind. */
+export function categoryLabel(machine) {
+  const name = CATEGORIES.find((c) => c.id === machine.category)?.name ?? '';
+  const kind = kindOf(machine);
+  return kind ? `${name} · ${kind.name}` : name;
+}

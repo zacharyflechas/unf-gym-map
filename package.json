@@ -9,6 +9,7 @@
     "test": "node --test scripts/*.test.mjs",
     "prebuild": "node scripts/validate-layout.mjs",
     "build": "vite build",
+    "postbuild": "node scripts/check-dist.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

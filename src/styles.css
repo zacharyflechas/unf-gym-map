@@ -14,19 +14,7 @@ a { color: var(--color-brand); }
 /* Visible focus ring for keyboard users on everything that can take focus. */
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 
-/* ---------- banner + header ---------- */
-.proto-banner {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  padding: 6px var(--space-3);
-  background: var(--color-note-bg);
-  color: var(--color-note-text);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-.proto-banner a { color: inherit; font-weight: 700; }
-
+/* ---------- header ---------- */
 .header { background: var(--color-header-bg); color: var(--color-header-text); padding: 18px var(--space-4) 20px; }
 .header-inner, .main, .footer { max-width: 1100px; margin: 0 auto; }
 .header-inner { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
@@ -84,7 +72,7 @@ a { color: var(--color-brand); }
 
 /* ---------- legend filter ---------- */
 .legend-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.zone-chip {
+.legend-chip {
   min-height: var(--tap);
   display: inline-flex;
   align-items: center;
@@ -97,8 +85,8 @@ a { color: var(--color-brand); }
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.zone-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--zone-color); }
-.zone-chip[aria-pressed='true'] {
+.legend-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--cat-color); }
+.legend-chip[aria-pressed='true'] {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
@@ -106,14 +94,13 @@ a { color: var(--color-brand); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .dev-errors { padding: var(--space-2) var(--space-3); background: var(--status-guess); color: var(--color-on-accent); font-size: var(--text-sm); }
 
-/* One color per zone group (tokens.css --zone-*), used by the legend swatch and the map items. */
-.zone-cardio { --zone-color: var(--zone-cardio); }
-.zone-machines { --zone-color: var(--zone-machines); }
-.zone-free-weights { --zone-color: var(--zone-free-weights); }
-.zone-racks { --zone-color: var(--zone-racks); }
-.zone-rig { --zone-color: var(--zone-rig); }
-.zone-stretch { --zone-color: var(--zone-stretch); }
-.zone-other { --zone-color: var(--zone-other); }
+/* One color per equipment category (tokens.css --cat-*), used by the legend swatch and the map items. */
+.cat-cardio { --cat-color: var(--cat-cardio); }
+.cat-machines { --cat-color: var(--cat-machines); }
+.cat-free-weights { --cat-color: var(--cat-free-weights); }
+.cat-bodyweight { --cat-color: var(--cat-bodyweight); }
+.cat-stretch { --cat-color: var(--cat-stretch); }
+.cat-none { --cat-color: var(--cat-none); }
 
 /* ---------- map ---------- */
 .map-frame { position: relative; border-radius: var(--radius-md); overflow: hidden; background: var(--color-bg); }
@@ -131,7 +118,6 @@ a { color: var(--color-brand); }
 .gym-map:focus-visible { outline-offset: -3px; }
 .map-controls { position: absolute; top: var(--space-2); right: var(--space-2); display: flex; gap: var(--space-1); }
 .map-btn { min-width: var(--tap); padding: 0 var(--space-3); box-shadow: var(--shadow-1); font-size: var(--text-md); }
-.map-hint { margin: var(--space-2) var(--space-1) 0; font-size: var(--text-xs); color: var(--color-text-soft); }
 
 /* Base map (traced floor plan, units = feet) */
 .base-rec { fill: var(--map-floor); stroke: var(--map-wall); stroke-width: 0.8; stroke-linejoin: round; }
@@ -149,7 +135,7 @@ a { color: var(--color-brand); }
 .entrance text { font-size: 4px; font-weight: 800; fill: var(--color-brand); }
 .base-column { fill: var(--map-floor); stroke: var(--map-column); stroke-width: 0.35; }
 .base-label { font-size: 4px; font-weight: 700; fill: var(--map-label); }
-.zone-label {
+.area-label {
   font-size: 4.2px;
   font-weight: 800;
   fill: var(--map-label);
@@ -160,10 +146,10 @@ a { color: var(--color-brand); }
   pointer-events: none; /* labels sit on top of items; let taps through */
 }
 
-/* Equipment items (sizes in feet), filled with their zone color */
+/* Equipment items (sizes in feet), filled with their category color */
 .item { cursor: pointer; outline: none; }
 .item-hit { fill: transparent; }
-.item-shape { fill: var(--zone-color); stroke: var(--map-item-line); stroke-width: 0.3; }
+.item-shape { fill: var(--cat-color); stroke: var(--map-item-line); stroke-width: 0.3; }
 .item-glow { fill: none; stroke: var(--color-accent); stroke-width: 1.4; opacity: 0.55; }
 .item:hover .item-shape, .item:focus-visible .item-shape { stroke: var(--color-focus); stroke-width: 0.9; }
 .item.is-match .item-shape { stroke: var(--color-accent); stroke-width: 0.8; }
@@ -237,7 +223,8 @@ a { color: var(--color-brand); }
   color: var(--color-header-text);
   padding: var(--space-4) var(--space-4) 14px;
 }
-.detail-zone { margin: 0; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.detail-kicker { margin: 0; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.detail-kind { margin: 4px 0 0; font-size: var(--text-sm); opacity: 0.9; }
 .detail-header h2 { margin: 2px 0 0; font-size: var(--text-lg); }
 .close-btn {
   flex: none;
@@ -278,6 +265,7 @@ a { color: var(--color-brand); }
 .tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .tag { background: var(--color-brand-tint); color: var(--color-text); border-radius: var(--radius-pill); padding: var(--space-1) 10px; font-size: var(--text-sm); font-weight: 600; }
 .tag-primary { background: var(--muscle-primary); color: var(--color-on-brand); }
+.tag-plain { font-weight: 400; opacity: 0.85; } /* everyday name next to the real one */
 
 .steps, .tips { margin: 0; padding-left: 1.3em; line-height: 1.5; }
 .steps li, .tips li { margin-bottom: 6px; }
@@ -289,7 +277,7 @@ a { color: var(--color-brand); }
   .header h1 { font-size: var(--text-lg); }
   .main { padding: 10px var(--space-2) 20px; gap: 10px; }
   .legend-filter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); scrollbar-width: none; }
-  .zone-chip { flex: none; }
+  .legend-chip { flex: none; }
   .gym-map { aspect-ratio: 3 / 2; } /* phones: taller than the floor, so there's room to pan */
   .machine-list { grid-template-columns: 1fr; }
 
@@ -365,3 +353,15 @@ a { color: var(--color-brand); }
   }
   .machine-row:hover { transform: none !important; }
 }
+
+/* ---------- machine photos (panel) + full-screen viewer ---------- */
+.card.photos { display: grid; gap: var(--space-2); padding: var(--space-2); }
+.photo-btn { display: block; padding: 0; border: 0; border-radius: var(--radius-md); overflow: hidden; background: var(--color-muted); cursor: zoom-in; }
+.photo-btn img { display: block; width: 100%; height: auto; }
+.photo-viewer { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 0.9); }
+.photo-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 1; }
+.photo-frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.photo-frame img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; cursor: zoom-in; }
+/* full size: the photo at its real pixels; scroll (or drag on a phone) to move around */
+.photo-frame.is-full { display: block; overflow: auto; padding: 0; }
+.photo-frame.is-full img { max-width: none; max-height: none; cursor: zoom-out; }

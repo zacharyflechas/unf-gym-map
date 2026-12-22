@@ -19,7 +19,8 @@ const ANIMATE_MS = 350;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function usePanZoom(home) {
+/** `maxZoom`: how far you can zoom in, × the whole-floor view (the layout editor allows more, for fine placement). */
+export function usePanZoom(home, { maxZoom = MAX_ZOOM } = {}) {
   const svgRef = useRef(null);
   const [size, setSize] = useState({ w: 0, h: 0 }); // the svg's size on screen, in pixels
   const [camera, setCamera] = useState(null);
@@ -35,7 +36,7 @@ export function usePanZoom(home) {
   // floor can't be pulled past the edge of the map. (If the floor is narrower than the map, center it.)
   const limit = useCallback(
     (c) => {
-      const scale = clamp(c.scale, fitScale, fitScale * MAX_ZOOM);
+      const scale = clamp(c.scale, fitScale, fitScale * maxZoom);
       const halfW = size.w / 2 / scale; // half the visible width, in feet
       const halfH = size.h / 2 / scale;
       const keepIn = (center, start, length, half) =>
@@ -46,7 +47,7 @@ export function usePanZoom(home) {
         cy: keepIn(c.cy, home.y, home.height, halfH),
       };
     },
-    [fitScale, home, size],
+    [fitScale, home, size, maxZoom],
   );
 
   const setCam = useCallback(
@@ -110,10 +111,10 @@ export function usePanZoom(home) {
       if (!c) return;
       const fx = c.cx + (px - size.w / 2) / c.scale; // the feet position under the pointer
       const fy = c.cy + (py - size.h / 2) / c.scale;
-      const scale = clamp(c.scale * factor, fitScale, fitScale * MAX_ZOOM);
+      const scale = clamp(c.scale * factor, fitScale, fitScale * maxZoom);
       setCam({ scale, cx: fx - (px - size.w / 2) / scale, cy: fy - (py - size.h / 2) / scale });
     },
-    [size, fitScale, setCam],
+    [size, fitScale, maxZoom, setCam],
   );
 
   const panBy = useCallback(

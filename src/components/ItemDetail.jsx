@@ -24,7 +24,7 @@ export default function ItemDetail({ item, closing = false, onClose }) {
         <div className="sheet-handle" aria-hidden="true" />
         <div className="detail-header">
           <div>
-            <p className="detail-zone">{item.zone}</p>
+            <p className="detail-kicker">{item.area}</p>
             <h2 id="detail-title">{item.name}</h2>
           </div>
           <button ref={closeRef} className="close-btn" onClick={onClose} aria-label="Close details">
@@ -35,7 +35,6 @@ export default function ItemDetail({ item, closing = false, onClose }) {
           <section className="card">
             <p>No how-to info for this item yet.</p>
           </section>
-          <p className="disclaimer">The layout is approximate and still being verified, so names and positions may change.</p>
         </div>
       </div>
     </div>

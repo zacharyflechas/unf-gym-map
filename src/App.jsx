@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MACHINES, FACILITY } from './data/gymData.js';
-import { zoneName } from './matching.js';
 import { applyFilters, matchSummary } from './filters.js';
-import { LEGEND, legendGroupOf } from './legend.js';
+import { LEGEND, categoryLabel, legendGroupOf } from './legend.js';
 import { LEVEL as level, LAYOUT_ERRORS } from './levels.js';
 import GymMap from './components/GymMap.jsx';
 import MachineDetail from './components/MachineDetail.jsx';
@@ -24,7 +23,7 @@ const writeUrl = (id) => window.history.replaceState(null, '', `${window.locatio
 
 export default function App() {
   const [query, setQuery] = useState('');
-  const [zoneId, setZoneId] = useState(null); // tapped legend group, or null
+  const [groupId, setGroupId] = useState(null); // tapped legend group, or null
   const [view, setView] = useState('map'); // 'map' or 'list'
   const [selectedId, setSelectedId] = useState(idFromHash);
   const [closing, setClosing] = useState(false);
@@ -58,12 +57,12 @@ export default function App() {
   useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const { filtering, itemIds, machineList } = useMemo(
-    () => applyFilters({ items: level.items, machines: MACHINES, query, zoneId }),
-    [query, zoneId],
+    () => applyFilters({ items: level.items, machines: MACHINES, query, groupId }),
+    [query, groupId],
   );
-  const zones = LEGEND.filter((g) => level.items.some((it) => legendGroupOf(it).id === g.id));
-  const zoneLabel = LEGEND.find((g) => g.id === zoneId)?.label ?? null;
-  const summary = matchSummary({ query, zoneLabel, machineCount: machineList.length, itemCount: itemIds.size, totalMachines: MACHINES.length });
+  const groups = LEGEND.filter((g) => level.items.some((it) => legendGroupOf(it).id === g.id));
+  const groupLabel = LEGEND.find((g) => g.id === groupId)?.label ?? null;
+  const summary = matchSummary({ query, groupLabel, machineCount: machineList.length, itemCount: itemIds.size, totalMachines: MACHINES.length });
 
   // selectedId is an item id (tapped on the map) or a machine id (picked from the list).
   // selectedItem: the item to glide to. selectedMachine: the machine info to show, if any.
@@ -85,14 +84,13 @@ export default function App() {
   // On phones, bring the map to the top of the screen so the machine shows above the bottom sheet.
   useEffect(() => {
     if (!focusItem || !mapRef.current || !isNarrow()) return;
-    const banner = document.querySelector('.proto-banner')?.offsetHeight ?? 0;
-    const top = mapRef.current.getBoundingClientRect().top + window.scrollY - banner - 8;
+    const top = mapRef.current.getBoundingClientRect().top + window.scrollY - 8;
     window.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [focusItem]);
 
   const clearAll = () => {
     setQuery('');
-    setZoneId(null);
+    setGroupId(null);
   };
 
   return (
@@ -102,12 +100,6 @@ export default function App() {
           Layout file problems (dev only, see console): {LAYOUT_ERRORS.join(' · ')}
         </div>
       )}
-      <aside className="proto-banner" aria-label="Layout notice">
-        Layout approximate, being verified.{' '}
-        <a href={FACILITY.feedbackUrl} target="_blank" rel="noopener noreferrer">
-          Spot something wrong? Tell us
-        </a>
-      </aside>
 
       <header className="header">
         <div className="header-inner">
@@ -116,7 +108,7 @@ export default function App() {
               {FACILITY.name} <span>Map</span>
             </h1>
             <p className="subtitle">
-              {FACILITY.campus} · {FACILITY.building}. Tap a machine for muscles worked and how-to steps.
+              {FACILITY.campus} · {FACILITY.building}
             </p>
           </div>
         </div>
@@ -143,15 +135,15 @@ export default function App() {
             )}
           </div>
 
-          <div className="legend-filter" role="group" aria-label="Filter by zone">
-            {zones.map((g) => (
+          <div className="legend-filter" role="group" aria-label="Filter by equipment type">
+            {groups.map((g) => (
               <button
                 key={g.id}
-                className={`zone-chip zone-${g.id}`}
-                aria-pressed={zoneId === g.id}
-                onClick={() => setZoneId(zoneId === g.id ? null : g.id)}
+                className={`legend-chip cat-${g.id}`}
+                aria-pressed={groupId === g.id}
+                onClick={() => setGroupId(groupId === g.id ? null : g.id)}
               >
-                <span className="zone-swatch" aria-hidden="true" />
+                <span className="legend-swatch" aria-hidden="true" />
                 {g.label}
               </button>
             ))}
@@ -178,12 +170,7 @@ export default function App() {
               focusItem={focusItem}
               onSelect={select}
             />
-            <p className="map-hint">Drag to move around · pinch, scroll or use + / − to zoom.</p>
             <p className="legend">
-              <span>
-                <strong>Layout approximate, being verified:</strong> traced from the official floor plan and placed from a student’s sketch.{' '}
-                Positions and names may change.
-              </span>
               <span>Red = restrooms / staff areas · Striped = stairs · Dots = building columns.</span>
             </p>
           </section>
@@ -201,7 +188,7 @@ export default function App() {
                       <span className="row-text">
                         <strong>{m.name}</strong>
                         <small>
-                          {zoneName(m.zone)} · {m.muscles.primary.join(', ')}
+                          {categoryLabel(m)} · {m.muscles.primary.join(', ')}
                         </small>
                       </span>
                       <span className="row-chevron" aria-hidden="true">
@@ -217,7 +204,10 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        Student-made draft · Not affiliated with or endorsed by UNF · Info from public UNF pages, UNF Spinnaker and photos.
+        Not affiliated with UNF ·{' '}
+        <a href={FACILITY.feedbackUrl} target="_blank" rel="noopener noreferrer">
+          Report a mistake
+        </a>
       </footer>
 
       {selectedMachine ? (
