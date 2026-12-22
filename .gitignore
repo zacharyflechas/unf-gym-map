@@ -7,3 +7,6 @@ screenshots/*.webm
 # Dev-only assets (official UNF plan image for the editor underlay). Never committed or published.
 dev-assets/*
 !dev-assets/README.md
+
+# Temp file the layout editor writes while saving (normally gone a moment later)
+src/data/.*.saving

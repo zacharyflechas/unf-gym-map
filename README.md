@@ -26,11 +26,13 @@ Other commands: `npm run build` (build the site into `dist/`), `npm run preview`
 The editor only works with `npm run dev`. It is never part of the live site.
 
 1. Run `npm run dev` and open http://localhost:5173/?edit=1.
-2. Drag items to move them. Click an item to change its name, type, zone, status, linked machine, size or notes. Your edits are saved in your browser until you click **Reset**.
-3. Set **Source** (sketch, photos or scan), then click **Export JSON**. This downloads `layout-2f.json`.
-4. Replace `src/data/layout-2f.json` with the downloaded file.
+2. Drag items to move them. Click an item to change its name, type, zone, status, linked machine, size or notes. A gold **● Unsaved changes** marker shows until you save.
+3. Click **Save** (or press Ctrl+S). This writes `src/data/layout-2f.json` directly. It refuses to save while there are errors, and it refuses if the file changed on disk since you opened the editor (reload the page first).
+4. If the tab closes or crashes before you save, your edits come back next time you open the editor, with a banner to keep or discard them.
 5. Run `npm run validate`. Errors must be fixed before the site will build; warnings are OK.
 6. Commit on a new branch and open a pull request.
+
+**Export JSON** still downloads a copy of the layout, if you want a backup. `npm run build` also checks that no editor code ended up in `dist/`.
 
 ## Where things live
 

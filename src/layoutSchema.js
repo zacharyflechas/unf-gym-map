@@ -33,6 +33,12 @@ export function normalizeLayout(raw) {
   };
 }
 
+/**
+ * The part of a layout the editor edits, as one string. The editor and its dev save endpoint compare these
+ * to tell "unsaved changes" and "the file changed on disk" apart.
+ */
+export const layoutKey = (items, source) => JSON.stringify({ items, source });
+
 /** Is point [x, y] inside the polygon [[x, y], ...]? (ray casting) */
 export function pointInPolygon([x, y], polygon) {
   let inside = false;

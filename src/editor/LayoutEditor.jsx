@@ -3,15 +3,16 @@
  * It is loaded through a dynamic import in main.jsx behind import.meta.env.DEV, so it is never
  * part of the production build (the build check greps dist/ for LAYOUT_EDITOR_MARKER).
  *
- * Workflow: move/label items here → Export JSON → replace src/data/layout-2f.json →
- * `npm run validate` → commit / open a PR. See README → "Updating the layout".
+ * Workflow: move/label items here → Save (Ctrl+S) writes src/data/layout-2f.json through the dev server
+ * (scripts/layout-save-plugin.mjs) → `npm run validate` → commit / open a PR. See README → "Update the layout".
+ * Unsaved edits are also kept in localStorage, only so a crash or closed tab doesn't lose them.
  */
 import { useEffect, useRef, useState } from 'react';
 import { MACHINES } from '../data/gymData.js';
 import BaseMap from '../components/BaseMap.jsx';
 import { LEVEL as level } from '../levels.js';
 import { viewBoxOf, itemTransform } from '../layout.js';
-import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, validateLayout } from '../layoutSchema.js';
+import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
 
@@ -33,7 +34,9 @@ const MACHINE_IDS = MACHINES.map((m) => m.id);
 const round1 = (n) => Math.round(n * 10) / 10;
 const unique = (values) => [...new Set(values.filter(Boolean))].sort();
 const today = () => new Date().toISOString().slice(0, 10);
-const STORAGE_KEY = `layout-${level.id}-draft`; // edits are kept in localStorage so a reload doesn't lose them
+const DRAFT_KEY = `layout-${level.id}-draft`; // unsaved edits, kept in localStorage for crash recovery only
+const SAVE_PATH = '/__layout-editor/save'; // must match SAVE_PATH in scripts/layout-save-plugin.mjs
+const timeOf = (date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** Turn a pointer position (screen pixels) into map coordinates (feet) using the SVG's own transform. */
 function toFeet(svg, event) {
@@ -43,9 +46,27 @@ function toFeet(svg, event) {
   return point.matrixTransform(svg.getScreenCTM().inverse());
 }
 
-function loadItems() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  return saved ? JSON.parse(saved) : level.items;
+function readDraft() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
+    if (Array.isArray(draft)) return { items: draft, source: level.meta.source ?? 'sketch' }; // older drafts: just the items
+    return Array.isArray(draft?.items) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Start from the file, unless a draft with different edits survived a crash/closed tab: then start from that. */
+function loadStart() {
+  const file = { items: level.items, source: level.meta.source ?? 'sketch' };
+  const draft = readDraft();
+  if (!draft || layoutKey(draft.items, draft.source) === layoutKey(file.items, file.source)) return { file, edits: file, recovered: null };
+  return {
+    file,
+    edits: { items: draft.items, source: draft.source },
+    // stale: the file itself changed after the draft was made (git pull?), so saving would replace that change
+    recovered: { at: draft.at ? new Date(draft.at) : null, stale: draft.base !== layoutKey(file.items, file.source) },
+  };
 }
 
 /** Next free id with the given prefix, e.g. "i172" when the highest id is "i171". */
@@ -71,8 +92,12 @@ function Field({ label, children }) {
 export default function LayoutEditor() {
   const view = level.base.view;
 
-  const [items, setItems] = useState(loadItems);
-  const [source, setSource] = useState(level.meta.source ?? 'sketch');
+  const [start] = useState(loadStart);
+  const [items, setItems] = useState(start.edits.items);
+  const [source, setSource] = useState(start.edits.source);
+  const [saved, setSaved] = useState(start.file); // what src/data/layout-<level>.json holds, as far as we know
+  const [recovered, setRecovered] = useState(start.recovered);
+  const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
   const [selectedId, setSelectedId] = useState(null);
 
   const devImageNames = Object.keys(DEV_IMAGES).map(fileName);
@@ -88,12 +113,28 @@ export default function LayoutEditor() {
   const drag = useRef(null); // while dragging: { mode: 'move', id, dx, dy } or { mode: 'rotate', id }
 
   const selected = items.find((it) => it.id === selectedId) ?? null;
-  const differsFromFile = JSON.stringify(items) !== JSON.stringify(level.items);
+  const savedKey = layoutKey(saved.items, saved.source);
+  const dirty = layoutKey(items, source) !== savedKey;
   const check = validateLayout({ meta: level.meta, items }, { machineIds: MACHINE_IDS, base: level.base, knownZones: KNOWN_ZONES });
 
+  // Crash recovery: keep unsaved edits in localStorage; once they are saved (or discarded) the draft goes away.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
+    try {
+      if (dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify({ items, source, at: Date.now(), base: savedKey }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // storage full or blocked: the editor still works, just without crash recovery
+    }
+  }, [items, source, savedKey, dirty]);
+
+  // Unsaved changes: a dot in the tab title, and the browser asks before closing/reloading the tab.
+  useEffect(() => {
+    document.title = `${dirty ? '● ' : ''}Layout editor`;
+    if (!dirty) return;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   // Read the underlay image's real size so its height in feet keeps the right proportions.
   const underlayUrl = underlay?.url;
@@ -198,19 +239,65 @@ export default function LayoutEditor() {
     setSelectedId(null);
   }
 
-  function resetToFile() {
-    if (!window.confirm(`Throw away all edits and go back to src/data/layout-${level.id}.json?`)) return;
-    setItems(level.items);
+  function discardChanges() {
+    if (!window.confirm(`Throw away all unsaved edits and go back to src/data/layout-${level.id}.json?`)) return;
+    setItems(saved.items);
+    setSource(saved.source);
+    setRecovered(null);
     setSelectedId(null);
   }
 
-  /** Download the current layout as layout-2f.json, with a meta block and today's date. */
-  function exportJson() {
-    if (check.errors.length > 0 && !window.confirm(`${check.errors.length} problem(s):\n\n${check.errors.join('\n')}\n\nExport anyway?`)) {
+  /** The whole layout file: a meta block with today's date, plus the items. */
+  const buildLayout = () => ({
+    meta: { ...level.meta, version: FORMAT_VERSION, updated: today(), source, units: 'ft', floor: level.label },
+    items,
+  });
+
+  /** Write the layout to src/data/layout-<level>.json through the dev server (which checks it again before writing). */
+  async function save() {
+    if (saveState.kind === 'saving' || !dirty) return;
+    if (check.errors.length > 0) {
+      setSaveState({ kind: 'error', message: `${check.errors.length} error(s) to fix first` });
+      window.alert(`Not saved. Fix these first:\n\n${check.errors.join('\n')}`);
       return;
     }
-    const meta = { ...level.meta, version: FORMAT_VERSION, updated: today(), source, units: 'ft', floor: level.label };
-    const json = JSON.stringify({ meta, items }, null, 2) + '\n';
+    const layout = buildLayout();
+    setSaveState({ kind: 'saving' });
+    try {
+      const res = await fetch(SAVE_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level: level.id, layout, base: savedKey }),
+      });
+      const reply = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(reply.errors?.join('\n') ?? `${res.status} ${res.statusText}`);
+      // Record exactly what was sent, so edits made while the request was in flight still count as unsaved.
+      setSaved({ items: layout.items, source: layout.meta.source });
+      setRecovered(null);
+      setSaveState({ kind: 'saved', at: new Date() });
+    } catch (err) {
+      setSaveState({ kind: 'error', message: 'not saved' });
+      window.alert(`Not saved.\n\n${err.message}`);
+    }
+  }
+
+  // Ctrl+S / Cmd+S saves, even while typing in a field (and never opens the browser's "Save page" dialog).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveRef.current();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  /** Download the current layout as layout-2f.json (a backup copy; Save is the normal way). */
+  function exportJson() {
+    const json = JSON.stringify(buildLayout(), null, 2) + '\n';
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -229,7 +316,9 @@ export default function LayoutEditor() {
         <button onClick={deleteSelected} disabled={!selected}>
           Delete item
         </button>
-        <button onClick={resetToFile}>Reset</button>
+        <button onClick={discardChanges} disabled={!dirty}>
+          Discard changes
+        </button>
         <label>
           Source{' '}
           <select value={source} onChange={(e) => setSource(e.target.value)}>
@@ -238,16 +327,29 @@ export default function LayoutEditor() {
             ))}
           </select>
         </label>
-        <button className="primary" onClick={exportJson}>
-          Export JSON
+        <button className="primary" onClick={save} disabled={!dirty || saveState.kind === 'saving'} title="Ctrl+S">
+          {saveState.kind === 'saving' ? 'Saving…' : 'Save'}
         </button>
+        <span className={`save-status ${dirty ? 'is-dirty' : ''}`} role="status">
+          {dirty ? '● Unsaved changes' : saveState.kind === 'saved' ? `✓ Saved ${timeOf(saveState.at)}` : '✓ Same as the file'}
+          {saveState.kind === 'error' && <span className="bad"> · {saveState.message}</span>}
+        </span>
+        <button onClick={exportJson}>Export JSON</button>
         <span className="hint">
-          {counts} · {differsFromFile ? 'unsaved edits (not in the file yet)' : 'same as the file'} ·{' '}
+          {counts} ·{' '}
           <span className={check.errors.length ? 'bad' : ''} title={[...check.errors, ...check.warnings].join('\n')}>
             {check.errors.length} errors, {check.warnings.length} warnings
           </span>
         </span>
       </header>
+
+      {recovered && (
+        <div className="recover-bar" role="alert">
+          Recovered unsaved edits from your last session{recovered.at ? ` (${recovered.at.toLocaleString()})` : ''}. Save to keep
+          them, or <button onClick={discardChanges}>discard them</button>.
+          {recovered.stale && <strong> The layout file has changed since then (git pull?): saving will replace that version.</strong>}
+        </div>
+      )}
 
       <div className="editor-bar underlay-bar">
         <label>
@@ -285,7 +387,7 @@ export default function LayoutEditor() {
               />
             </label>
           ))}
-        <span className="hint">Drag to move · drag the dot to rotate (Shift = 15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)</span>
+        <span className="hint">Ctrl+S saves · drag to move · drag the dot to rotate (Shift = 15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)</span>
       </div>
 
       <div className="editor-main">
