@@ -59,6 +59,8 @@ The new model uses **facets** (separate tags), not one tree, because one machine
 - **Status is binary: guess or verified.** Everything Zach enters over break is verified from Zach's own photos and videos; machines Zach isn't sure of aren't added. No "reviewed" flag.
 - **Grey map is fine:** work stays on the branch until most items are identified, then merges to main.
 - **Photos: yes** (step 10), for identifying machines at the gym.
+- **Unique by default (map-first):** naming a map item creates its own machine type and links it; renaming the item renames its own machine (and, until the first save, its id). Sharing is on purpose: Duplicate (Ctrl+D) keeps the same machine (rows of treadmills, cable stacks, rowers), or pick one from the dropdown. "Make this its own machine" splits a shared item off, starting as a copy.
+- **Unfinished machines can be saved, not published:** no primary muscle / no steps yet is a warning in the editor and its save, and an error in `npm run validate` and the build.
 - **Involvement:** before each step, a plain explanation of what changes and why, then approval; after each step, test steps to click through.
 
 ## Timeline

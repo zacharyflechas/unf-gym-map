@@ -67,3 +67,16 @@ test('history keeps at most HISTORY_LIMIT steps', () => {
   for (let i = 1; i <= HISTORY_LIMIT + 10; i++) s = change(s, i);
   assert.equal(s.past.length, HISTORY_LIMIT);
 });
+
+test('undo / redo report which parts of the document they changed (so the editor can switch tabs)', () => {
+  const doc = { items: ['a'], machines: { list: [] } };
+  let s = initialHistory(doc);
+  s = historyReducer(s, { type: 'change', update: (d) => ({ ...d, machines: { list: ['leg-press'] } }) });
+  assert.equal(s.lastStep, null);
+  s = undo(s);
+  assert.deepEqual(s.lastStep, { keys: ['machines'], seq: 1 });
+  s = redo(s);
+  assert.deepEqual(s.lastStep, { keys: ['machines'], seq: 2 });
+  s = historyReducer(s, { type: 'change', update: (d) => ({ ...d, items: ['b'] }) });
+  assert.deepEqual(undo(s).lastStep, { keys: ['items'], seq: 3 });
+});

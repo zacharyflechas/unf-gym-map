@@ -3,12 +3,14 @@
  * It is loaded through a dynamic import in main.jsx behind import.meta.env.DEV, so it is never
  * part of the production build (the build check greps dist/ for LAYOUT_EDITOR_MARKER).
  *
- * Workflow: move/label items here → Save (Ctrl+S) writes src/data/layout-2f.json through the dev server
- * (scripts/layout-save-plugin.mjs) → `npm run validate` → commit / open a PR. See README → "Update the layout".
+ * Two tabs: Layout (where items are: src/data/layout-2f.json) and Machine info (what machines are:
+ * src/data/machines.json, see MachineTab.jsx). Both edit one document, { items, source, machines }, with one
+ * undo history; Save (Ctrl+S) writes whichever file changed through the dev server (scripts/layout-save-plugin.mjs).
+ * Then `npm run validate` → commit / open a PR. See README → "Update the layout".
  * Unsaved edits are also kept in localStorage, only so a crash or closed tab doesn't lose them.
  */
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { MACHINES } from '../data/gymData.js';
+import machineFile from '../data/machines.json';
 import BaseMap from '../components/BaseMap.jsx';
 import { LEVEL as level } from '../levels.js';
 import { itemTransform } from '../layout.js';
@@ -17,6 +19,9 @@ import { historyReducer, initialHistory } from './history.js';
 import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
 import { MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from './editing.js';
 import { FORMAT_VERSION, SHAPE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
+import { machinesKey, validateMachines } from '../machineSchema.js';
+import MachineTab from './MachineTab.jsx';
+import { isPlaceholderName, machineFromItem, syncMachineName, usageCount } from './machineEdits.js';
 import './editor.css';
 
 // The build check searches dist/ for this exact string; it must only ever exist in editor code.
@@ -37,12 +42,12 @@ const HANDLE_PX = 6; // rotate handle radius on screen, at every zoom
 const ARM_PX = 22; // rotate handle distance from the item's edge on screen
 const NAME_PX = 11; // item names on the map (when shown) stay this size on screen
 const FOCUS_ZOOM = 4; // zoom in at least this far (× whole floor) when jumping to an item from the list
-const MACHINE_IDS = MACHINES.map((m) => m.id);
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const today = () => new Date().toISOString().slice(0, 10);
 const DRAFT_KEY = `layout-${level.id}-draft`; // unsaved edits, kept in localStorage for crash recovery only
 const SAVE_PATH = '/__layout-editor/save'; // must match SAVE_PATH in scripts/layout-save-plugin.mjs
+const URL_PARAMS = new URLSearchParams(window.location.search);
 const timeOf = (date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** Turn a pointer position (screen pixels) into map coordinates (feet) using the SVG's own transform. */
@@ -69,24 +74,26 @@ const withAreas = (items) =>
 function readDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (Array.isArray(draft)) return { items: withAreas(draft), source: level.meta.source ?? 'sketch' }; // older drafts: just the items
-    return Array.isArray(draft?.items) ? { ...draft, items: withAreas(draft.items) } : null;
+    if (Array.isArray(draft)) return { items: withAreas(draft), source: level.meta.source ?? 'sketch', machines: null }; // older drafts: just the items
+    return Array.isArray(draft?.items) ? { ...draft, items: withAreas(draft.items), machines: draft.machines ?? null } : null;
   } catch {
     return null;
   }
 }
 
-/** Start from the file, unless a draft with different edits survived a crash/closed tab: then start from that. */
+/** The whole document as one string, for "is anything different?" checks. */
+const docKey = (doc) => layoutKey(doc.items, doc.source) + machinesKey(doc.machines);
+
+/** Start from the files, unless a draft with different edits survived a crash/closed tab: then start from that. */
 function loadStart() {
-  const file = { items: level.items, source: level.meta.source ?? 'sketch' };
+  const file = { items: level.items, source: level.meta.source ?? 'sketch', machines: machineFile };
   const draft = readDraft();
-  if (!draft || layoutKey(draft.items, draft.source) === layoutKey(file.items, file.source)) return { file, edits: file, recovered: null };
-  return {
-    file,
-    edits: { items: draft.items, source: draft.source },
-    // stale: the file itself changed after the draft was made (git pull?), so saving would replace that change
-    recovered: { at: draft.at ? new Date(draft.at) : null, stale: draft.base !== layoutKey(file.items, file.source) },
-  };
+  const edits = draft && { items: draft.items, source: draft.source, machines: draft.machines ?? machineFile };
+  if (!edits || docKey(edits) === docKey(file)) return { file, edits: file, recovered: null };
+  // stale: a file itself changed after the draft was made (git pull?), so saving would replace that change
+  const stale =
+    draft.base !== layoutKey(file.items, file.source) || (draft.machinesBase !== undefined && draft.machinesBase !== machinesKey(file.machines));
+  return { file, edits, recovered: { at: draft.at ? new Date(draft.at) : null, stale } };
 }
 
 /** Where an underlay image sits on the map, in feet. Height follows the image's own aspect ratio. */
@@ -119,9 +126,11 @@ export default function LayoutEditor() {
   const view = level.base.view;
 
   const [start] = useState(loadStart);
-  // The document being edited ({ items, source }) plus its undo/redo history. See history.js.
+  // The document being edited ({ items, source, machines }) plus its undo/redo history. See history.js.
   const [history, dispatch] = useReducer(historyReducer, start.edits, initialHistory);
-  const { items, source } = history.doc;
+  const { items, source, machines } = history.doc;
+  const MACHINES = machines.machines;
+  const MACHINE_IDS = MACHINES.map((m) => m.id);
   /** Change the document. `group` merges related changes into one undo step (see history.js). */
   const change = (update, group = null) => dispatch({ type: 'change', update, group, now: Date.now() });
   const changeItems = (update, group) =>
@@ -129,7 +138,10 @@ export default function LayoutEditor() {
       const next = update(doc.items);
       return next === doc.items ? doc : { ...doc, items: next };
     }, group);
-  const [saved, setSaved] = useState(start.file); // what src/data/layout-<level>.json holds, as far as we know
+  const [saved, setSaved] = useState(start.file); // what the two files hold, as far as we know
+  // ?edit=1&tab=machines&machine=leg-press opens straight to a machine (handy as a bookmark)
+  const [tab, setTab] = useState(() => (URL_PARAMS.get('tab') === 'machines' ? 'machines' : 'layout')); // 'layout' | 'machines'
+  const [machineId, setMachineId] = useState(() => URL_PARAMS.get('machine')); // the machine open on the Machine info tab
   const [recovered, setRecovered] = useState(start.recovered);
   const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
   const [selection, setSelection] = useState([]); // selected item ids; Shift+click adds/removes, the last one is "current"
@@ -160,18 +172,37 @@ export default function LayoutEditor() {
   const listed = filterItems(items, { query, status: statusFilter });
   const unlabeledCount = items.filter(isUnlabeled).length;
   const savedKey = layoutKey(saved.items, saved.source);
-  const dirty = layoutKey(items, source) !== savedKey;
+  const savedMachinesKey = machinesKey(saved.machines);
+  const layoutDirty = layoutKey(items, source) !== savedKey;
+  const machinesDirty = machinesKey(machines) !== savedMachinesKey;
+  const dirty = layoutDirty || machinesDirty;
   const check = validateLayout({ meta: level.meta, areas: level.areas, items }, { machineIds: MACHINE_IDS, base: level.base });
+  const machineCheck = validateMachines(machines, { allowUnfinished: true }); // unfinished machines: warnings, not errors
+  const allErrors = [...machineCheck.errors.map((e) => `machines.json: ${e}`), ...check.errors];
 
   // Crash recovery: keep unsaved edits in localStorage; once they are saved (or discarded) the draft goes away.
   useEffect(() => {
     try {
-      if (dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify({ items, source, at: Date.now(), base: savedKey }));
-      else localStorage.removeItem(DRAFT_KEY);
+      if (dirty) {
+        const draft = { items, source, machines, at: Date.now(), base: savedKey, machinesBase: savedMachinesKey };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+      } else localStorage.removeItem(DRAFT_KEY);
     } catch {
       // storage full or blocked: the editor still works, just without crash recovery
     }
-  }, [items, source, savedKey, dirty]);
+  }, [items, source, machines, savedKey, savedMachinesKey, dirty]);
+
+  // After an undo / redo, show the tab where the undone change happened, so it's never invisible.
+  const lastStep = history.lastStep;
+  useEffect(() => {
+    if (!lastStep) return;
+    const onMachines = lastStep.keys.includes('machines');
+    const onLayout = lastStep.keys.includes('items') || lastStep.keys.includes('source');
+    if (onMachines && !onLayout) setTab('machines');
+    if (onLayout && !onMachines) setTab('layout');
+  }, [lastStep]);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
 
   // Unsaved changes: a dot in the tab title, and the browser asks before closing/reloading the tab.
   useEffect(() => {
@@ -212,6 +243,33 @@ export default function LayoutEditor() {
     }, group);
   const edit = (field, value) => updateItem(selected.id, { [field]: value }, `field-${selected.id}-${field}`);
   const editNumber = (field) => (e) => edit(field, e.target.value === '' ? 0 : Number(e.target.value));
+
+  // ---------- map items and their machines: unique by default ----------
+  // Finishing an item's name (leave the box, or Enter) gives an unlinked item its own new machine type with that
+  // name, or renames the item's own machine to match. Items share a machine only on purpose: Duplicate (Ctrl+D)
+  // or picking one from the dropdown (rows of treadmills, cable stacks, rowers…).
+  const savedMachineIds = saved.machines.machines.map((m) => m.id);
+  const nameAtFocus = useRef(null); // { id, name } when the name box got focus
+  function commitName() {
+    const before = nameAtFocus.current;
+    nameAtFocus.current = null;
+    const item = before && items.find((it) => it.id === before.id);
+    if (!item || item.name === before.name) return;
+    const result = item.machineId ? syncMachineName(history.doc, item.id, before.name, savedMachineIds) : machineFromItem(history.doc, item.id);
+    if (result.doc !== history.doc) change(() => result.doc);
+    if (result.machineId) setMachineId(result.machineId);
+  }
+  /** Give the selected item its own machine (a copy of the shared one's info, if it was sharing). */
+  function makeOwnMachine() {
+    const { doc, machineId: id } = machineFromItem(history.doc, selected.id);
+    if (!id) return;
+    change(() => doc);
+    setMachineId(id);
+  }
+  function openMachine(id) {
+    setMachineId(id);
+    setTab('machines');
+  }
 
   // ---------- drag to move, drag the handle to rotate ----------
   // Shift+click adds/removes an item. Dragging any selected item moves the whole selection together.
@@ -295,7 +353,7 @@ export default function LayoutEditor() {
   shortcuts.current = { '+': pz.zoomIn, '=': pz.zoomIn, '-': pz.zoomOut, 0: pz.reset, n: goNextUnlabeled };
   useEffect(() => {
     function onKey(e) {
-      if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (tabRef.current !== 'layout' || e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       const run = shortcuts.current[e.key.toLowerCase()];
       if (!run) return;
       e.preventDefault();
@@ -308,7 +366,7 @@ export default function LayoutEditor() {
   // ---------- arrow keys nudge the selected item(s) ----------
   useEffect(() => {
     function onKey(e) {
-      if (selection.length === 0 || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (tabRef.current !== 'layout' || selection.length === 0 || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
       const step = e.shiftKey ? BIG_NUDGE : NUDGE;
       const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const move = moves[e.key];
@@ -332,7 +390,7 @@ export default function LayoutEditor() {
       const key = e.key.toLowerCase();
       if (key === 'd') {
         e.preventDefault(); // (the browser's own Ctrl+D is "bookmark this page")
-        return duplicateRef.current();
+        return tabRef.current === 'layout' && duplicateRef.current();
       }
       const type = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
       if (!type) return;
@@ -385,7 +443,7 @@ export default function LayoutEditor() {
   }
 
   function discardChanges() {
-    if (!window.confirm(`Throw away all unsaved edits and go back to src/data/layout-${level.id}.json?`)) return;
+    if (!window.confirm(`Throw away all unsaved edits (layout and machine info) and go back to the saved files?`)) return;
     change(() => saved); // undoable too
     setRecovered(null);
     select(null);
@@ -398,26 +456,38 @@ export default function LayoutEditor() {
     items,
   });
 
-  /** Write the layout to src/data/layout-<level>.json through the dev server (which checks it again before writing). */
+  /**
+   * Write whichever files changed (src/data/layout-<level>.json and/or src/data/machines.json) through the
+   * dev server, which checks both together again before writing either.
+   */
   async function save() {
     if (saveState.kind === 'saving' || !dirty) return;
-    if (check.errors.length > 0) {
-      setSaveState({ kind: 'error', message: `${check.errors.length} error(s) to fix first` });
-      window.alert(`Not saved. Fix these first:\n\n${check.errors.join('\n')}`);
+    if (allErrors.length > 0) {
+      setSaveState({ kind: 'error', message: `${allErrors.length} error(s) to fix first` });
+      window.alert(`Not saved. Fix these first:\n\n${allErrors.join('\n')}`);
       return;
     }
-    const layout = buildLayout();
+    const layout = layoutDirty ? buildLayout() : null;
+    const sentMachines = machinesDirty ? machines : null;
     setSaveState({ kind: 'saving' });
     try {
       const res = await fetch(SAVE_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ level: level.id, layout, base: savedKey }),
+        body: JSON.stringify({
+          level: level.id,
+          ...(layout ? { layout, base: savedKey } : {}),
+          ...(sentMachines ? { machines: sentMachines, machinesBase: savedMachinesKey } : {}),
+        }),
       });
       const reply = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(reply.errors?.join('\n') ?? `${res.status} ${res.statusText}`);
       // Record exactly what was sent, so edits made while the request was in flight still count as unsaved.
-      setSaved({ items: layout.items, source: layout.meta.source });
+      setSaved((prev) => ({
+        items: layout ? layout.items : prev.items,
+        source: layout ? layout.meta.source : prev.source,
+        machines: sentMachines ?? prev.machines,
+      }));
       setRecovered(null);
       setSaveState({ kind: 'saved', at: new Date() });
     } catch (err) {
@@ -456,20 +526,32 @@ export default function LayoutEditor() {
   return (
     <div className="editor" data-marker={LAYOUT_EDITOR_MARKER}>
       <header className="editor-bar">
-        <strong>Layout editor (dev only)</strong>
+        <strong>Editor (dev only)</strong>
+        <span className="ed-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'layout'} onClick={() => setTab('layout')}>
+            Layout{layoutDirty ? ' ●' : ''}
+          </button>
+          <button role="tab" aria-selected={tab === 'machines'} onClick={() => setTab('machines')}>
+            Machine info{machinesDirty ? ' ●' : ''}
+          </button>
+        </span>
         <button onClick={() => dispatch({ type: 'undo' })} disabled={history.past.length === 0} title="Undo (Ctrl+Z)">
           Undo
         </button>
         <button onClick={() => dispatch({ type: 'redo' })} disabled={history.future.length === 0} title="Redo (Ctrl+Shift+Z)">
           Redo
         </button>
-        <button onClick={addItem}>Add item</button>
-        <button onClick={duplicateSelected} disabled={selectedItems.length === 0} title="Ctrl+D">
-          Duplicate
-        </button>
-        <button onClick={deleteSelected} disabled={selectedItems.length === 0}>
-          Delete{selectedItems.length > 1 ? ` ${selectedItems.length} items` : ' item'}
-        </button>
+        {tab === 'layout' && (
+          <>
+            <button onClick={addItem}>Add item</button>
+            <button onClick={duplicateSelected} disabled={selectedItems.length === 0} title="Ctrl+D">
+              Duplicate
+            </button>
+            <button onClick={deleteSelected} disabled={selectedItems.length === 0}>
+              Delete{selectedItems.length > 1 ? ` ${selectedItems.length} items` : ' item'}
+            </button>
+          </>
+        )}
         <button onClick={discardChanges} disabled={!dirty}>
           Discard changes
         </button>
@@ -484,7 +566,11 @@ export default function LayoutEditor() {
         <span className="hint">
           {counts} ·{' '}
           <span className={check.errors.length ? 'bad' : ''} title={[...check.errors, ...check.warnings].join('\n')}>
-            {check.errors.length} errors, {check.warnings.length} warnings
+            layout: {check.errors.length} errors, {check.warnings.length} warnings
+          </span>{' '}
+          ·{' '}
+          <span className={machineCheck.errors.length ? 'bad' : ''} title={[...machineCheck.errors, ...machineCheck.warnings].join('\n')}>
+            machines: {machineCheck.errors.length} errors, {machineCheck.warnings.length} warnings
           </span>
         </span>
       </header>
@@ -493,10 +579,11 @@ export default function LayoutEditor() {
         <div className="recover-bar" role="alert">
           Recovered unsaved edits from your last session{recovered.at ? ` (${recovered.at.toLocaleString()})` : ''}. Save to keep
           them, or <button onClick={discardChanges}>discard them</button>.
-          {recovered.stale && <strong> The layout file has changed since then (git pull?): saving will replace that version.</strong>}
+          {recovered.stale && <strong> A data file has changed since then (git pull?): saving will replace that version.</strong>}
         </div>
       )}
 
+      {tab === 'layout' && (
       <div className="editor-bar underlay-bar">
         <label>
           <input type="checkbox" checked={showUnderlay} onChange={(e) => setShowUnderlay(e.target.checked)} /> Underlay
@@ -534,12 +621,27 @@ export default function LayoutEditor() {
             </label>
           ))}
         <span className="hint">
-          Ctrl+S saves · Ctrl+Z undo, Ctrl+Shift+Z redo · Ctrl+D duplicate · Shift+click multi-select · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
+          Ctrl+S saves · naming an item creates its machine · Ctrl+Z undo, Ctrl+Shift+Z redo · Ctrl+D duplicate (shares the machine) · Shift+click multi-select · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
           15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft) · N = next unlabeled
         </span>
       </div>
+      )}
 
       <div className="editor-main">
+        {tab === 'machines' && (
+          <MachineTab
+            doc={history.doc}
+            savedIds={saved.machines.machines.map((m) => m.id)}
+            check={machineCheck}
+            selectedId={machineId}
+            onSelect={setMachineId}
+            onChange={change}
+            onJumpToItem={(item) => {
+              setTab('layout');
+              focusItem(item);
+            }}
+          />
+        )}
         <aside className="editor-list" aria-label="Items">
           <input type="search" placeholder="Search name or id…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search items" />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
@@ -739,7 +841,14 @@ export default function LayoutEditor() {
             <>
               <h2>{selected.id}</h2>
               <Field label="Name (required)">
-                <input value={selected.name} required onChange={(e) => edit('name', e.target.value)} />
+                <input
+                  value={selected.name}
+                  required
+                  onChange={(e) => edit('name', e.target.value)}
+                  onFocus={() => (nameAtFocus.current = { id: selected.id, name: selected.name })}
+                  onBlur={commitName}
+                  onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+                />
                 {!selected.name.trim() && <small className="bad">A name is required.</small>}
               </Field>
               <Field label="Shape">
@@ -773,6 +882,27 @@ export default function LayoutEditor() {
                   ))}
                 </select>
               </Field>
+              <div className="item-machine">
+                {selected.machineId ? (
+                  <>
+                    <small className="hint-dark">
+                      {usageCount(history.doc, selected.machineId) === 1
+                        ? 'Its own machine (only this item).'
+                        : `Shared by ${usageCount(history.doc, selected.machineId)} items (e.g. a row of the same machine).`}
+                    </small>
+                    <button onClick={() => openMachine(selected.machineId)}>Open in Machine info →</button>
+                    {usageCount(history.doc, selected.machineId) > 1 && !isPlaceholderName(selected.name) && (
+                      <button onClick={makeOwnMachine} title="Unshare: a new machine named after this item, starting as a copy">
+                        Make this its own machine
+                      </button>
+                    )}
+                  </>
+                ) : isPlaceholderName(selected.name) ? (
+                  <small className="hint-dark">Name it to create its machine.</small>
+                ) : (
+                  <button onClick={makeOwnMachine}>Create machine “{selected.name.trim()}”</button>
+                )}
+              </div>
               <div className="field-row">
                 {['x', 'y', 'rotation', 'width', 'depth'].map((f) => (
                   <Field key={f} label={f === 'rotation' ? 'rot °' : `${f} ft`}>

@@ -96,8 +96,15 @@ test('one save can add a machine and link an item to it (checked together)', () 
 });
 
 test('if either file has an error, neither is written', () => {
-  const body = { ...layoutBody([{ ...item, x: 12 }]), ...machinesBody(machineFile([{ ...machine, steps: [] }])) };
+  const body = { ...layoutBody([{ ...item, x: 12 }]), ...machinesBody(machineFile([{ ...machine, muscles: { primary: ['Quadz'], secondary: [] } }])) };
   const r = checkSave(body, onDisk(), deps);
   assert.equal(r.status, 422);
   assert.equal(r.writes, undefined);
+});
+
+test('an unfinished machine (made from a map item, not filled in yet) can be saved', () => {
+  const unfinished = { ...machine, id: 'donkey-calf-raise', short: 'DC', muscles: { primary: [], secondary: [] }, steps: [] };
+  const r = checkSave(machinesBody(machineFile([machine, unfinished])), onDisk(), deps);
+  assert.equal(r.status, 200);
+  assert.match(r.reply.warnings.join('\n'), /unfinished/);
 });

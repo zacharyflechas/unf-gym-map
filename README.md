@@ -29,6 +29,10 @@ The editor only works with `npm run dev`. It is never part of the live site.
 2. Drag items to move them. Click an item to change its name, type, zone, status, linked machine, size or notes. A gold **● Unsaved changes** marker shows until you save.
 3. Click **Save** (or press Ctrl+S). This writes `src/data/layout-2f.json` directly. It refuses to save while there are errors, and it refuses if the file changed on disk since you opened the editor (reload the page first).
 4. If the tab closes or crashes before you save, your edits come back next time you open the editor, with a banner to keep or discard them.
+
+**Naming an item on the map creates its machine** (unique by default). Duplicate (Ctrl+D) shares the machine instead, for rows of the same thing (treadmills, rowers). A machine you haven't filled in yet can be saved, but `npm run build` refuses it until it has muscles and steps.
+
+The **Machine info** tab (top bar) edits what each machine is: name, category, kind, model, muscles, steps, tips and focus notes. It saves with the same Save button into `src/data/machines.json`, and Ctrl+Z undoes edits on either tab. Open a machine directly with `?edit=1&tab=machines&machine=leg-press`.
 5. Run `npm run validate`. Errors must be fixed before the site will build; warnings are OK.
 6. Commit on a new branch and open a pull request.
 

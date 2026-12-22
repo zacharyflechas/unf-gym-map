@@ -100,3 +100,16 @@ test('model and focus are optional, but must be text / a list of text', () => {
   assert.match(errorsFor({ model: '' })[0], /"model"/);
   assert.match(errorsFor({ focus: 'feet high' })[0], /"focus"/);
 });
+
+test('unfinished machines (no primary muscle / no steps yet): errors for the build, warnings for the editor', () => {
+  const unfinished = { ...machine, muscles: { primary: [], secondary: [] }, steps: [] };
+  const strict = validateMachines(file([unfinished]));
+  assert.equal(strict.errors.length, 2);
+  assert.match(strict.errors[0], /before building the site/);
+  const editor = validateMachines(file([unfinished]), { allowUnfinished: true });
+  assert.deepEqual(editor.errors, []);
+  assert.equal(editor.warnings.length, 2);
+  assert.match(editor.warnings[0], /unfinished: fine to save/);
+  // a broken shape is still an error either way
+  assert.match(validateMachines(file([{ ...machine, steps: 'push' }]), { allowUnfinished: true }).errors[0], /"steps" must be a list/);
+});

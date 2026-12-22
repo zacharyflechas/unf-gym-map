@@ -11,6 +11,10 @@
  * validateMachines() returns human-readable { errors, warnings }. It runs in `npm run validate`,
  * `npm run build` (prebuild), the editor's save endpoint, and the editor itself.
  * A machine's muscles are checked against the "muscles" list in the same file.
+ *
+ * "Unfinished" machines (no primary muscle yet, or no steps yet) are errors by default, so `npm run validate`
+ * and the build refuse them: they never reach the site. The editor and its save endpoint pass
+ * { allowUnfinished: true }, which makes them warnings, so work in progress can be saved.
  * Links from the map (an item's machineId) are checked by validateLayout() in layoutSchema.js.
  */
 import { DIAGRAM_AREAS } from './muscleRegions.js';
@@ -23,9 +27,13 @@ export const machinesKey = (data) => JSON.stringify(data);
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 const isTextList = (v) => Array.isArray(v) && v.every(isText);
 
-export function validateMachines(data) {
+export function validateMachines(data, { allowUnfinished = false } = {}) {
   const errors = [];
   const warnings = [];
+  const unfinished = (message) =>
+    allowUnfinished
+      ? warnings.push(`${message} (unfinished: fine to save, but the site won't build until it's done)`)
+      : errors.push(`${message} Finish it in the editor's Machine info tab before building the site.`);
   const lists = ['regions', 'muscles', 'categories', 'machines'];
   if (!data || typeof data !== 'object' || !lists.every((k) => Array.isArray(data[k]))) {
     errors.push('The file must be an object with "regions", "muscles", "categories" and "machines" lists.');
@@ -98,13 +106,15 @@ export function validateMachines(data) {
     }
 
     const { primary, secondary } = m.muscles ?? {};
-    if (!isTextList(primary) || primary.length === 0) errors.push(`${label}: needs at least one primary muscle.`);
+    if (!isTextList(primary)) errors.push(`${label}: "muscles.primary" must be a list of muscles.`);
+    else if (primary.length === 0) unfinished(`${label}: needs at least one primary muscle.`);
     if (!isTextList(secondary)) errors.push(`${label}: "muscles.secondary" must be a list (it can be empty).`);
     for (const name of [...(isTextList(primary) ? primary : []), ...(isTextList(secondary) ? secondary : [])]) {
       if (!knownMuscles.includes(name)) errors.push(`${label}: muscle "${name}" is not one of: ${knownMuscles.join(', ')}.`);
     }
 
-    if (!isTextList(m.steps) || m.steps.length === 0) errors.push(`${label}: needs at least one step (no empty steps).`);
+    if (!Array.isArray(m.steps)) errors.push(`${label}: "steps" must be a list.`);
+    else if (m.steps.length === 0 || !isTextList(m.steps)) unfinished(`${label}: needs at least one step (no empty steps).`);
     if (!isTextList(m.tips)) errors.push(`${label}: "tips" must be a list of text (it can be empty).`);
     if (m.model !== undefined && !isText(m.model)) errors.push(`${label}: "model" must be text if it's there.`);
     if (m.focus !== undefined && !isTextList(m.focus)) errors.push(`${label}: "focus" must be a list of text if it's there.`);

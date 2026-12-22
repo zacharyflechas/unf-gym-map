@@ -61,7 +61,7 @@ export function checkSave(body, current, deps) {
   // Check the files as they will be after this save: what was sent, or else what's on disk.
   const nextMachines = machines ?? diskMachines;
   if (machines !== undefined) {
-    const r = validateMachines(machines);
+    const r = validateMachines(machines, { allowUnfinished: true }); // work in progress may be saved; the build still refuses it
     errors.push(...r.errors.map((e) => `machines.json: ${e}`));
     warnings.push(...r.warnings.map((w) => `machines.json: ${w}`));
   }
