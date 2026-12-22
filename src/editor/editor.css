@@ -50,3 +50,25 @@
 .ed-item.is-selected rect, .ed-item.is-selected ellipse { stroke-width: 2.5px; }
 .rotate-arm { stroke-width: 1.5px; }
 .rotate-handle { stroke-width: 1px; }
+
+/* Item list (left): search, status filter, "Next unlabeled", and one row per item. */
+.editor-list { width: 260px; display: flex; flex-direction: column; gap: var(--space-2); padding: 12px; background: var(--color-surface); border-right: 1px solid var(--color-muted); min-height: 0; }
+.editor-list input[type='search'], .editor-list select { font: inherit; font-size: var(--text-sm); padding: 5px 6px; }
+.editor-list .next-unlabeled { padding: 6px var(--space-3); border: 0; border-radius: 6px; font: inherit; font-size: var(--text-sm); font-weight: 700; cursor: pointer; background: var(--color-accent); color: var(--color-on-accent); }
+.editor-list .next-unlabeled:disabled { opacity: 0.5; cursor: default; }
+.show-names { font-size: var(--text-sm); }
+.list-count { margin: 0; font-size: var(--text-xs); color: var(--color-text-soft); }
+.editor-list ul { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-muted); }
+.editor-list li button { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: 5px 6px; border: 0; border-bottom: 1px solid var(--color-muted); background: none; color: var(--color-text); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.editor-list li button:hover { background: var(--color-brand-tint); }
+.editor-list li button.is-selected { background: var(--color-accent); color: var(--color-on-accent); font-weight: 700; }
+.editor-list .num { min-width: 2.2em; color: var(--color-text-soft); font-variant-numeric: tabular-nums; }
+.editor-list .is-selected .num { color: inherit; }
+.editor-list .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.dot.status-guess { background: var(--status-guess); }
+.dot.status-sketch { background: var(--status-sketch); }
+.dot.status-photo-verified, .dot.status-scan-verified { background: var(--status-verified); }
+
+/* Item names on the map: a halo keeps them readable over the floor and other items. */
+.ed-name { fill: var(--color-text); font-weight: 600; paint-order: stroke; stroke: var(--map-label-halo); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }

@@ -14,6 +14,7 @@ import { LEVEL as level } from '../levels.js';
 import { itemTransform } from '../layout.js';
 import { usePanZoom } from '../usePanZoom.js';
 import { historyReducer, initialHistory } from './history.js';
+import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
@@ -34,6 +35,8 @@ const BIG_NUDGE = 5; // feet per Shift + arrow-key press
 const EDITOR_MAX_ZOOM = 25; // × the whole-floor view; more than the site allows, for fine placement
 const HANDLE_PX = 6; // rotate handle radius on screen, at every zoom
 const ARM_PX = 22; // rotate handle distance from the item's edge on screen
+const NAME_PX = 11; // item names on the map (when shown) stay this size on screen
+const FOCUS_ZOOM = 4; // zoom in at least this far (× whole floor) when jumping to an item from the list
 const MACHINE_IDS = MACHINES.map((m) => m.id);
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -113,6 +116,10 @@ export default function LayoutEditor() {
   const [recovered, setRecovered] = useState(start.recovered);
   const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
   const [selectedId, setSelectedId] = useState(null);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState(ALL);
+  const [showNames, setShowNames] = useState(false);
+  const listRef = useRef(null);
 
   const devImageNames = Object.keys(DEV_IMAGES).map(fileName);
   const [underlay, setUnderlay] = useState(() => {
@@ -130,6 +137,8 @@ export default function LayoutEditor() {
   const drag = useRef(null); // while dragging: { mode: 'move', id, dx, dy } or { mode: 'rotate', id }
 
   const selected = items.find((it) => it.id === selectedId) ?? null;
+  const listed = filterItems(items, { query, status: statusFilter });
+  const unlabeledCount = items.filter(isUnlabeled).length;
   const savedKey = layoutKey(saved.items, saved.source);
   const dirty = layoutKey(items, source) !== savedKey;
   const check = validateLayout({ meta: level.meta, items }, { machineIds: MACHINE_IDS, base: level.base, knownZones: KNOWN_ZONES });
@@ -226,16 +235,33 @@ export default function LayoutEditor() {
     if (!pz.wasDrag()) setSelectedId(null); // a click (not a pan) on empty map deselects
   }
 
-  // ---------- + / - zoom, 0 fits the whole floor (when not typing in a field) ----------
-  const zoomRef = useRef(pz);
-  zoomRef.current = pz;
+  // ---------- select an item and glide the map to it (list rows, "Next unlabeled") ----------
+  function focusItem(item) {
+    setSelectedId(item.id);
+    const fitScale = pz.scale / pz.zoomFactor;
+    pz.animateTo({ cx: item.x, cy: item.y, scale: Math.max(pz.scale, fitScale * FOCUS_ZOOM) });
+  }
+
+  function goNextUnlabeled() {
+    const next = nextUnlabeled(items, selectedId);
+    if (next) focusItem(next);
+  }
+
+  // Keep the selected row visible in the list, also when it was picked on the map.
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [selectedId]);
+
+  // ---------- + / - zoom, 0 fits the whole floor, N = next unlabeled (when not typing in a field) ----------
+  const shortcuts = useRef(null);
+  shortcuts.current = { '+': pz.zoomIn, '=': pz.zoomIn, '-': pz.zoomOut, 0: pz.reset, n: goNextUnlabeled };
   useEffect(() => {
     function onKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-      const keys = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'reset' };
-      if (!keys[e.key]) return;
+      const run = shortcuts.current[e.key.toLowerCase()];
+      if (!run) return;
       e.preventDefault();
-      zoomRef.current[keys[e.key]]();
+      run();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -454,11 +480,49 @@ export default function LayoutEditor() {
           ))}
         <span className="hint">
           Ctrl+S saves · Ctrl+Z undo, Ctrl+Shift+Z redo · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
-          15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)
+          15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft) · N = next unlabeled
         </span>
       </div>
 
       <div className="editor-main">
+        <aside className="editor-list" aria-label="Items">
+          <input type="search" placeholder="Search name or id…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search items" />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+            <option value={ALL}>All statuses</option>
+            <option value={UNLABELED}>Unlabeled only</option>
+            {STATUS_VALUES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+          <button
+            className="next-unlabeled"
+            onClick={goNextUnlabeled}
+            disabled={unlabeledCount === 0}
+            title="Select and center the next unlabeled machine (N)"
+          >
+            Next unlabeled ({unlabeledCount} left)
+          </button>
+          <label className="show-names">
+            <input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Show names on map
+          </label>
+          <p className="list-count">
+            {listed.length === items.length ? `${items.length} items` : `${listed.length} of ${items.length} items`}
+          </p>
+          <ul ref={listRef}>
+            {listed.map((it) => (
+              <li key={it.id}>
+                <button data-id={it.id} className={it.id === selectedId ? 'is-selected' : ''} onClick={() => focusItem(it)}>
+                  <span className={`dot status-${it.status}`} title={it.status} />
+                  <span className="num">{idNumber(it)}</span>
+                  <span className="name">{it.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
         <div className="editor-map-wrap">
           <svg
             ref={svgRef}
@@ -500,6 +564,21 @@ export default function LayoutEditor() {
                 </text>
               </g>
             ))}
+
+            {showNames &&
+              items.map((item) => (
+                <text
+                  key={item.id}
+                  className="ed-name"
+                  x={item.x}
+                  y={item.y + Math.max(item.width, item.depth) / 2 + 2 / pz.scale}
+                  fontSize={NAME_PX / pz.scale}
+                  textAnchor="middle"
+                  dominantBaseline="hanging"
+                >
+                  {item.name}
+                </text>
+              ))}
 
             {selected && (
               <g transform={itemTransform(selected)}>
