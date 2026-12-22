@@ -65,7 +65,7 @@ test('commonValue: the shared value, or MIXED', () => {
 });
 
 test('setFields sets the fields on the chosen items only', () => {
-  const next = setFields(items, ['i001', 'i010'], { status: 'photo-verified', zone: 'Cardio' });
+  const next = setFields(items, ['i001', 'i010'], { status: 'photo-verified', area: 'Treadmills' });
   assert.deepEqual(next.map((it) => it.status), ['photo-verified', 'guess', 'photo-verified']);
   assert.equal(next[1], items[1]);
   assert.equal(next[0].name, 'Bench'); // other fields untouched

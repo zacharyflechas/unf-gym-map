@@ -11,9 +11,10 @@
  * and docs/unf-draft-findings.md (not shown in the app).
  *
  * The machine info itself lives in src/data/machines.json, so the dev-only editor can save it:
- *   zones:    [{ id, name }]  (names shown in the list and panel)
- *   machines: [{ id, name, short, zone, muscles: { primary, secondary }, steps, tips }]
- * This file re-exports them as ZONES and MACHINES, and keeps FACILITY (rarely edited).
+ *   categories: [{ id, name, kinds }]  (Cardio, Machines, …: the map legend and colors)
+ *   machines:   [{ id, name, short, category, kind?, muscles: { primary, secondary }, steps, tips }]
+ *   (plus the muscle taxonomy: regions, muscles; see src/muscleRegions.js)
+ * This file re-exports them as CATEGORIES and MACHINES, and keeps FACILITY (rarely edited).
  */
 import machineData from './machines.json' with { type: 'json' };
 
@@ -26,5 +27,5 @@ export const FACILITY = {
     'https://github.com/zacharyflechas/unf-gym-map/issues/new?title=Layout%20correction&body=What%20is%20wrong%20or%20missing%3F%0A%0AWhere%20is%20it%20actually%3F',
 };
 
-export const ZONES = machineData.zones;
+export const CATEGORIES = machineData.categories;
 export const MACHINES = machineData.machines;

@@ -7,7 +7,6 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { validateLayout, validateBase } from '../src/layoutSchema.js';
 import { validateMachines } from '../src/machineSchema.js';
-import { KNOWN_ZONES } from '../src/legend.js';
 
 const DATA = new URL('../src/data/', import.meta.url);
 
@@ -52,7 +51,7 @@ for (const file of layoutFiles) {
     warnings.push(...b.warnings.map((w) => `${baseFile}: ${w}`));
   }
   if (!layout.parseError) {
-    const r = validateLayout(layout, { machineIds, base: base?.parseError ? null : base, knownZones: KNOWN_ZONES });
+    const r = validateLayout(layout, { machineIds, base: base?.parseError ? null : base });
     errors.push(...r.errors);
     warnings.push(...r.warnings);
   }

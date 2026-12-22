@@ -6,7 +6,7 @@
  *     level        – "2f"; the file src/data/layout-<level>.json must already exist
  *     layout       – the full layout file to write: { meta, items }
  *     base         – what the editor thinks the layout file holds now (layoutKey)
- *     machines     – the full machines file to write: { zones, machines }
+ *     machines     – the full machines file to write: { regions, muscles, categories, machines }
  *     machinesBase – what the editor thinks machines.json holds now (machinesKey)
  *   If a file changed on disk since the editor loaded it (git pull, a hand edit), the save is refused with 409,
  *   so nothing is overwritten by accident.
@@ -37,11 +37,11 @@ const toText = (data) => JSON.stringify(data, null, 2) + '\n';
  * Decide what a save request should do. Pure (no disk, no server), so scripts/layout-save.test.mjs can test it.
  *   body    – the parsed request body
  *   current – { layoutText, machinesText }: the files' text on disk right now
- *   deps    – { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base, knownZones }
+ *   deps    – { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base }
  * Returns { status, reply, writes? }; writes = [{ file: 'layout' | 'machines', text }], only when status is 200.
  */
 export function checkSave(body, current, deps) {
-  const { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base, knownZones } = deps;
+  const { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base } = deps;
   const { layout, machines } = body ?? {};
   if (layout === undefined && machines === undefined) {
     return { status: 400, reply: { errors: ['Request must include "layout" and/or "machines".'] } };
@@ -50,7 +50,7 @@ export function checkSave(body, current, deps) {
     return { status: 400, reply: { errors: ['"layout" must be { meta, items }.'] } };
   }
   if (machines !== undefined && !isFileObject(machines)) {
-    return { status: 400, reply: { errors: ['"machines" must be { zones, machines }.'] } };
+    return { status: 400, reply: { errors: ['"machines" must be { regions, muscles, categories, machines }.'] } };
   }
 
   const diskLayout = parseOrNull(current.layoutText);
@@ -67,7 +67,7 @@ export function checkSave(body, current, deps) {
   }
   const machineIds = (nextMachines?.machines ?? []).map((m) => m?.id);
   if (layout !== undefined) {
-    const r = validateLayout(layout, { machineIds, base, knownZones });
+    const r = validateLayout(layout, { machineIds, base });
     errors.push(...r.errors);
     warnings.push(...r.warnings);
   } else if (diskLayout) {
@@ -137,10 +137,9 @@ export default function layoutSavePlugin() {
           };
           if (!/^[a-z0-9-]+$/.test(level) || !existsSync(files.layout.url)) return send(400, { errors: [`No src/data/layout-${level}.json.`] });
 
-          // Load these through Vite each time, so edits to the schema / legend count without a restart.
+          // Load these through Vite each time, so edits to the schemas count without a restart.
           const { validateLayout, normalizeLayout, layoutKey } = await server.ssrLoadModule('/src/layoutSchema.js');
           const { validateMachines, machinesKey } = await server.ssrLoadModule('/src/machineSchema.js');
-          const { KNOWN_ZONES } = await server.ssrLoadModule('/src/legend.js');
           const baseFile = new URL(`base-${level}.json`, dataDir);
           const base = existsSync(baseFile) ? JSON.parse(readFileSync(baseFile, 'utf8')) : null;
           const read = (f) => (existsSync(f.url) ? readFileSync(f.url, 'utf8') : '');
@@ -148,7 +147,7 @@ export default function layoutSavePlugin() {
           const result = checkSave(
             body,
             { layoutText: read(files.layout), machinesText: read(files.machines) },
-            { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base, knownZones: KNOWN_ZONES },
+            { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base },
           );
           // Everything was checked above, before anything is written. Each file is written to a temp file,
           // then swapped in, so a crash mid-write can't leave a half-written file.

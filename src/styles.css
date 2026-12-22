@@ -84,7 +84,7 @@ a { color: var(--color-brand); }
 
 /* ---------- legend filter ---------- */
 .legend-filter { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.zone-chip {
+.legend-chip {
   min-height: var(--tap);
   display: inline-flex;
   align-items: center;
@@ -97,8 +97,8 @@ a { color: var(--color-brand); }
   font-size: var(--text-sm);
   font-weight: 600;
 }
-.zone-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--zone-color); }
-.zone-chip[aria-pressed='true'] {
+.legend-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--cat-color); }
+.legend-chip[aria-pressed='true'] {
   background: var(--color-accent);
   border-color: var(--color-accent);
   color: var(--color-on-accent);
@@ -106,14 +106,13 @@ a { color: var(--color-brand); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .dev-errors { padding: var(--space-2) var(--space-3); background: var(--status-guess); color: var(--color-on-accent); font-size: var(--text-sm); }
 
-/* One color per zone group (tokens.css --zone-*), used by the legend swatch and the map items. */
-.zone-cardio { --zone-color: var(--zone-cardio); }
-.zone-machines { --zone-color: var(--zone-machines); }
-.zone-free-weights { --zone-color: var(--zone-free-weights); }
-.zone-racks { --zone-color: var(--zone-racks); }
-.zone-rig { --zone-color: var(--zone-rig); }
-.zone-stretch { --zone-color: var(--zone-stretch); }
-.zone-other { --zone-color: var(--zone-other); }
+/* One color per equipment category (tokens.css --cat-*), used by the legend swatch and the map items. */
+.cat-cardio { --cat-color: var(--cat-cardio); }
+.cat-machines { --cat-color: var(--cat-machines); }
+.cat-free-weights { --cat-color: var(--cat-free-weights); }
+.cat-bodyweight { --cat-color: var(--cat-bodyweight); }
+.cat-stretch { --cat-color: var(--cat-stretch); }
+.cat-none { --cat-color: var(--cat-none); }
 
 /* ---------- map ---------- */
 .map-frame { position: relative; border-radius: var(--radius-md); overflow: hidden; background: var(--color-bg); }
@@ -149,7 +148,7 @@ a { color: var(--color-brand); }
 .entrance text { font-size: 4px; font-weight: 800; fill: var(--color-brand); }
 .base-column { fill: var(--map-floor); stroke: var(--map-column); stroke-width: 0.35; }
 .base-label { font-size: 4px; font-weight: 700; fill: var(--map-label); }
-.zone-label {
+.area-label {
   font-size: 4.2px;
   font-weight: 800;
   fill: var(--map-label);
@@ -160,10 +159,10 @@ a { color: var(--color-brand); }
   pointer-events: none; /* labels sit on top of items; let taps through */
 }
 
-/* Equipment items (sizes in feet), filled with their zone color */
+/* Equipment items (sizes in feet), filled with their category color */
 .item { cursor: pointer; outline: none; }
 .item-hit { fill: transparent; }
-.item-shape { fill: var(--zone-color); stroke: var(--map-item-line); stroke-width: 0.3; }
+.item-shape { fill: var(--cat-color); stroke: var(--map-item-line); stroke-width: 0.3; }
 .item-glow { fill: none; stroke: var(--color-accent); stroke-width: 1.4; opacity: 0.55; }
 .item:hover .item-shape, .item:focus-visible .item-shape { stroke: var(--color-focus); stroke-width: 0.9; }
 .item.is-match .item-shape { stroke: var(--color-accent); stroke-width: 0.8; }
@@ -237,7 +236,8 @@ a { color: var(--color-brand); }
   color: var(--color-header-text);
   padding: var(--space-4) var(--space-4) 14px;
 }
-.detail-zone { margin: 0; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.detail-kicker { margin: 0; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+.detail-kind { margin: 4px 0 0; font-size: var(--text-sm); opacity: 0.9; } /* what the kind means, for beginners */
 .detail-header h2 { margin: 2px 0 0; font-size: var(--text-lg); }
 .close-btn {
   flex: none;
@@ -290,7 +290,7 @@ a { color: var(--color-brand); }
   .header h1 { font-size: var(--text-lg); }
   .main { padding: 10px var(--space-2) 20px; gap: 10px; }
   .legend-filter { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); scrollbar-width: none; }
-  .zone-chip { flex: none; }
+  .legend-chip { flex: none; }
   .gym-map { aspect-ratio: 3 / 2; } /* phones: taller than the floor, so there's room to pan */
   .machine-list { grid-template-columns: 1fr; }
 

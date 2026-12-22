@@ -4,11 +4,14 @@
  * A layout file (src/data/layout-<level>.json) lists where every item sits on one floor.
  * Three shapes are accepted, so older exports keep working:
  *
- *   1. Current:  { "meta": { version, updated, source, units, floor, ... }, "items": [ ... ] }
+ *   1. Current:  { "meta": { version, updated, source, units, floor, ... }, "areas": [ ... ], "items": [ ... ] }
  *   2. Stage A:  { "floor", "units", "about", ..., "items": [ ... ] }   (no meta block)
  *   3. Bare:     [ ...items ]
  *
- * normalizeLayout() turns any of them into { meta, items }. validateLayout() returns
+ * "areas" are the floor's named areas (e.g. "Machines center"), drawn as labels on the map; an item's
+ * "area" must be one of them (or empty). Map color comes from the linked machine's category, not the area.
+ *
+ * normalizeLayout() turns any of them into { meta, areas, items }. validateLayout() returns
  * human-readable { errors, warnings }. It runs in `npm run build` (prebuild), `npm run validate`
  * and in the browser console during `npm run dev`.
  */
@@ -19,16 +22,18 @@ export const FORMAT_VERSION = 1; // meta.version: bump only if the file format i
 
 const NUMBER_FIELDS = ['x', 'y', 'rotation', 'width', 'depth'];
 
-/** Any accepted shape → { meta, items }. Never throws; validateLayout() reports problems. */
+/** Any accepted shape → { meta, areas, items }. Never throws; validateLayout() reports problems. */
 export function normalizeLayout(raw) {
-  if (Array.isArray(raw)) return { meta: { version: FORMAT_VERSION, units: 'ft' }, items: raw };
+  if (Array.isArray(raw)) return { meta: { version: FORMAT_VERSION, units: 'ft' }, areas: [], items: raw };
   const data = raw ?? {};
   const items = Array.isArray(data.items) ? data.items : [];
-  if (data.meta) return { meta: data.meta, items };
+  const areas = Array.isArray(data.areas) ? data.areas : [];
+  if (data.meta) return { meta: data.meta, areas, items };
   // Stage A shape: the meta fields sit at the top level.
-  const { items: _items, statusValues: _statusValues, units, ...rest } = data;
+  const { items: _items, areas: _areas, statusValues: _statusValues, units, ...rest } = data;
   return {
     meta: { version: FORMAT_VERSION, updated: null, source: 'sketch', units: units === 'feet' ? 'ft' : units, ...rest },
+    areas,
     items,
   };
 }
@@ -55,9 +60,8 @@ export function pointInPolygon([x, y], polygon) {
  *   raw        – the parsed JSON, any accepted shape
  *   machineIds – ids from src/data/machines.json (an item's machineId must be one of them)
  *   base       – the matching base-<level>.json; items outside base.outline (and base.balcony) give a warning
- *   knownZones – zone names the map legend knows (src/legend.js); other zones give a warning
  */
-export function validateLayout(raw, { machineIds = [], base = null, knownZones = null } = {}) {
+export function validateLayout(raw, { machineIds = [], base = null } = {}) {
   const errors = [];
   const warnings = [];
   const isObject = raw !== null && typeof raw === 'object';
@@ -69,13 +73,15 @@ export function validateLayout(raw, { machineIds = [], base = null, knownZones =
     warnings.push('No "meta" block (older Stage A file). The next Export JSON from the editor adds one.');
   }
 
-  const { meta, items } = normalizeLayout(raw);
+  const { meta, areas, items } = normalizeLayout(raw);
+  if (!areas.every((a) => typeof a === 'string' && a.trim() !== '')) errors.push('"areas" must be a list of area names.');
+  else if (new Set(areas).size !== areas.length) errors.push('"areas" lists the same name twice.');
   if (meta.units && meta.units !== 'ft') errors.push(`meta.units is "${meta.units}"; positions must be in feet ("ft").`);
   if (meta.source && !SOURCE_VALUES.includes(meta.source)) {
     warnings.push(`meta.source is "${meta.source}"; expected one of ${SOURCE_VALUES.join(', ')}.`);
   }
 
-  const areas = [base?.outline, base?.balcony].filter((p) => Array.isArray(p) && p.length >= 3);
+  const floorShapes = [base?.outline, base?.balcony].filter((p) => Array.isArray(p) && p.length >= 3);
   const seen = new Set();
   items.forEach((item, index) => {
     const label = item?.id ? `Item ${item.id}` : `Item #${index + 1} (no id)`;
@@ -103,12 +109,13 @@ export function validateLayout(raw, { machineIds = [], base = null, knownZones =
       errors.push(`${label}: machineId "${item.machineId}" is not a machine in src/data/machines.json.`);
     }
 
-    if (knownZones && item.zone && !knownZones.includes(item.zone)) {
-      warnings.push(`${label}: zone "${item.zone}" is not in the map legend (src/legend.js), so it shows under "Other".`);
+    if (item.zone !== undefined) errors.push(`${label}: uses the old "zone" field; it is called "area" now.`);
+    if (item.area && !areas.includes(item.area)) {
+      errors.push(`${label}: area "${item.area}" is not in the "areas" list at the top of the file.`);
     }
 
     const placed = Number.isFinite(item.x) && Number.isFinite(item.y);
-    if (placed && areas.length > 0 && !areas.some((area) => pointInPolygon([item.x, item.y], area))) {
+    if (placed && floorShapes.length > 0 && !floorShapes.some((shape) => pointInPolygon([item.x, item.y], shape))) {
       warnings.push(`${label} ("${item.name}") is outside the floor outline at x=${item.x}, y=${item.y}.`);
     }
   });

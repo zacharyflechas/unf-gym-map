@@ -36,9 +36,9 @@ The editor only works with `npm run dev`. It is never part of the live site.
 
 ## Where things live
 
-- `src/data/layout-2f.json`: where each machine sits on the map (in feet).
+- `src/data/layout-2f.json`: where each item sits on the map (in feet), and the floor's named areas (the labels on the map).
 - `src/data/base-2f.json`: the floor itself (walls, rooms, stairs, columns).
-- `src/data/machines.json`: what each machine is (muscles, steps, tips), the muscle list (body region, everyday name, search words) and the zone names. `src/data/gymData.js` loads it and holds the gym's name and feedback link.
+- `src/data/machines.json`: what each machine is (category, muscles, steps, tips), the equipment categories (the map legend and colors), and the muscle list (body region, everyday name, search words). `src/data/gymData.js` loads it and holds the gym's name and feedback link.
 - `docs/research/`: research notes and sources.
 
 Pushing to `main` publishes the site automatically with GitHub Actions.

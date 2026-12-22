@@ -24,7 +24,7 @@ export default function ItemDetail({ item, closing = false, onClose }) {
         <div className="sheet-handle" aria-hidden="true" />
         <div className="detail-header">
           <div>
-            <p className="detail-zone">{item.zone}</p>
+            <p className="detail-kicker">{item.area}</p>
             <h2 id="detail-title">{item.name}</h2>
           </div>
           <button ref={closeRef} className="close-btn" onClick={onClose} aria-label="Close details">

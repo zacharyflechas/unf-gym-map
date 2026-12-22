@@ -40,7 +40,7 @@ export function moveItems(items, starts, dx, dy) {
 
 /**
  * Copy the items with these ids (in id order), DUPLICATE_OFFSET feet right and down, with new ids.
- * Everything else is copied as-is (name, type, zone, size, rotation, status, machine link, notes).
+ * Everything else is copied as-is (name, type, area, size, rotation, status, machine link, notes).
  * Returns { items: the list with the copies added at the end, newIds }.
  */
 export function duplicateItems(items, ids) {

@@ -1,23 +1,23 @@
 import { memo, useCallback, useEffect, useRef } from 'react';
 import BaseMap from './BaseMap.jsx';
-import { itemTransform, zoneLabels } from '../layout.js';
+import { itemTransform, areaLabels } from '../layout.js';
 import { legendGroupOf } from '../legend.js';
 import { usePanZoom } from '../usePanZoom.js';
 
-const LABEL_PX = 11; // zone labels stay this size on screen at every zoom
+const LABEL_PX = 11; // area labels stay this size on screen at every zoom
 const FOCUS_ZOOM = 3; // zoom (× whole-floor view) when a machine is tapped
 const DRAWER_PX = 460; // desktop detail drawer width (see .detail in styles.css)
 
 /**
- * Zone labels that fit: biggest zones first, and a label that would overlap one already placed
+ * Area labels that fit: biggest areas first, and a label that would overlap one already placed
  * is skipped. Sizes are in feet, so zooming in makes room for more labels.
  */
 function placeLabels(items, scale) {
   const size = LABEL_PX / scale;
   const placed = [];
-  const sorted = zoneLabels(items).sort((a, b) => b.count - a.count);
+  const sorted = areaLabels(items).sort((a, b) => b.count - a.count);
   for (const l of sorted) {
-    const text = l.zone.replace(/\s*\(.*\)$/, ''); // drop "(…)" details to keep labels short
+    const text = l.area.replace(/\s*\(.*\)$/, ''); // drop "(…)" details to keep labels short
     // rough text box: bold letters are about 0.7 × the font size wide
     const w = text.length * size * 0.7;
     const box = { x: l.x - w / 2, y: l.y - size * 1.1, w, h: size * 1.5 };
@@ -41,7 +41,7 @@ const Items = memo(function Items({ items, matchedIds, filtering, selectedIds, o
     return (
       <g
         key={item.id}
-        className={`item zone-${legendGroupOf(item).id} ${state} ${selected ? 'is-selected' : ''}`}
+        className={`item cat-${legendGroupOf(item).id} ${state} ${selected ? 'is-selected' : ''}`}
         transform={itemTransform(item)}
         style={{ '--i': i }}
         role="button"
@@ -127,7 +127,7 @@ export default function GymMap({ level, matchedIds, filtering, selectedIds, focu
         <BaseMap base={level.base} />
         <Items items={level.items} matchedIds={matchedIds} filtering={filtering} selectedIds={selectedIds} onTap={onTap} />
         {labels.map((l) => (
-          <text key={l.zone} className="zone-label" x={l.x} y={l.y} textAnchor="middle" style={{ fontSize: labelSize, strokeWidth: labelSize / 4 }}>
+          <text key={l.area} className="area-label" x={l.x} y={l.y} textAnchor="middle" style={{ fontSize: labelSize, strokeWidth: labelSize / 4 }}>
             {l.text}
           </text>
         ))}

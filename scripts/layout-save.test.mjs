@@ -5,17 +5,17 @@ import { checkSave } from './layout-save-plugin.mjs';
 import { layoutKey, normalizeLayout, validateLayout } from '../src/layoutSchema.js';
 import { machinesKey, validateMachines } from '../src/machineSchema.js';
 
-const item = { id: 'i001', name: 'Bench', type: 'machine', zone: '', x: 10, y: 10, rotation: 0, width: 4, depth: 5, status: 'sketch', notes: '' };
+const item = { id: 'i001', name: 'Bench', type: 'machine', area: '', x: 10, y: 10, rotation: 0, width: 4, depth: 5, status: 'sketch', notes: '' };
 const meta = { version: 1, updated: '2026-12-22', source: 'sketch', units: 'ft', floor: '2F' };
-const machine = { id: 'leg-press', name: 'Leg Press', short: 'LP', zone: 'machines', muscles: { primary: ['Quads'], secondary: [] }, steps: ['Push.'], tips: [] };
+const machine = { id: 'leg-press', name: 'Leg Press', short: 'LP', category: 'machines', muscles: { primary: ['Quads'], secondary: [] }, steps: ['Push.'], tips: [] };
 const taxonomy = { regions: [{ id: 'lower', name: 'Lower body' }], muscles: [{ name: 'Quads', region: 'lower', diagram: ['quads'], aliases: [] }] };
-const machineFile = (list = [machine]) => ({ ...taxonomy, zones: [{ id: 'machines', name: 'Machines' }], machines: list });
+const machineFile = (list = [machine]) => ({ ...taxonomy, categories: [{ id: 'machines', name: 'Machines', kinds: [] }], machines: list });
 
 const onDisk = (items = [item], machines = machineFile()) => ({
   layoutText: JSON.stringify({ meta, items }),
   machinesText: JSON.stringify(machines),
 });
-const deps = { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base: null, knownZones: null };
+const deps = { validateLayout, normalizeLayout, layoutKey, validateMachines, machinesKey, base: null };
 const layoutBody = (items, base = layoutKey([item], 'sketch')) => ({ level: '2f', layout: { meta, items }, base });
 const machinesBody = (data, machinesBase = machinesKey(machineFile())) => ({ level: '2f', machines: data, machinesBase });
 

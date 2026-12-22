@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { zoneName } from '../matching.js';
+import { categoryLabel, kindOf } from '../legend.js';
 import MuscleDiagram from './MuscleDiagram.jsx';
 import { muscleInfo, notOnDiagram } from '../muscleRegions.js';
 
@@ -37,8 +37,9 @@ export default function MachineDetail({ machine, closing = false, onClose }) {
         <div className="sheet-handle" aria-hidden="true" />
         <div className="detail-header">
           <div>
-            <p className="detail-zone">{zoneName(machine.zone)}</p>
+            <p className="detail-kicker">{categoryLabel(machine)}</p>
             <h2 id="detail-title">{machine.name}</h2>
+            {kindOf(machine) && <p className="detail-kind">{kindOf(machine).explain}</p>}
           </div>
           <button ref={closeRef} className="close-btn" onClick={onClose} aria-label="Close details">
             ✕

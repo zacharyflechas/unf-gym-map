@@ -290,42 +290,63 @@
       ]
     }
   ],
-  "zones": [
+  "categories": [
     {
       "id": "cardio",
-      "name": "Cardio"
-    },
-    {
-      "id": "patio",
-      "name": "Outdoor Balcony"
-    },
-    {
-      "id": "atrium",
-      "name": "Atrium (open)"
+      "name": "Cardio",
+      "kinds": []
     },
     {
       "id": "machines",
-      "name": "Machines (selectorized + plate-loaded)"
-    },
-    {
-      "id": "racks",
-      "name": "Half Racks (×9) + Platforms"
-    },
-    {
-      "id": "cozy",
-      "name": "Cozy Corner"
-    },
-    {
-      "id": "playground",
-      "name": "“Playground” (Synergy 360)"
+      "name": "Machines",
+      "kinds": [
+        {
+          "id": "selectorized",
+          "name": "Selectorized",
+          "explain": "Move the pin to pick a weight from the stack."
+        },
+        {
+          "id": "plate-loaded",
+          "name": "Plate-loaded",
+          "explain": "You load weight plates onto it."
+        },
+        {
+          "id": "cable",
+          "name": "Cable",
+          "explain": "A handle on a cable: one station, many exercises."
+        }
+      ]
     },
     {
       "id": "free-weights",
-      "name": "Dumbbells & Benches"
+      "name": "Free weights",
+      "kinds": [
+        {
+          "id": "dumbbells",
+          "name": "Dumbbells",
+          "explain": "A weight in each hand."
+        },
+        {
+          "id": "barbells",
+          "name": "Barbells & racks",
+          "explain": "A long bar loaded with plates; the rack holds it at the right height."
+        },
+        {
+          "id": "benches",
+          "name": "Benches",
+          "explain": "Sit or lie on it while using dumbbells or a barbell."
+        }
+      ]
     },
     {
-      "id": "crossprey",
-      "name": "Crossprey-Fit"
+      "id": "bodyweight",
+      "name": "Bodyweight & functional",
+      "kinds": []
+    },
+    {
+      "id": "stretch",
+      "name": "Stretch & mobility",
+      "kinds": []
     }
   ],
   "machines": [
@@ -333,7 +354,7 @@
       "id": "treadmill",
       "name": "Treadmills",
       "short": "TM",
-      "zone": "cardio",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -361,7 +382,7 @@
       "id": "stepmill",
       "name": "Step Mills",
       "short": "ST",
-      "zone": "cardio",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -389,7 +410,7 @@
       "id": "elliptical",
       "name": "Ellipticals",
       "short": "EL",
-      "zone": "cardio",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -416,7 +437,7 @@
       "id": "bike",
       "name": "Bikes",
       "short": "BK",
-      "zone": "cardio",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -441,7 +462,7 @@
       "id": "rower",
       "name": "Rowing Machines",
       "short": "RW",
-      "zone": "cardio",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -470,7 +491,7 @@
       "id": "leg-press",
       "name": "Leg Press",
       "short": "LP",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Quads",
@@ -495,7 +516,7 @@
       "id": "leg-extension",
       "name": "Leg Extension",
       "short": "LE",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Quads"
@@ -515,7 +536,7 @@
       "id": "leg-curl",
       "name": "Leg Curl",
       "short": "LC",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Hamstrings"
@@ -537,7 +558,7 @@
       "id": "hip-abductor",
       "name": "Hip Ab/Adductor",
       "short": "HA",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Abductors",
@@ -560,7 +581,7 @@
       "id": "lat-pulldown",
       "name": "Lat Pulldown",
       "short": "PD",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Lats",
@@ -584,7 +605,7 @@
       "id": "seated-row",
       "name": "Seated Row",
       "short": "SR",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Upper back",
@@ -608,7 +629,7 @@
       "id": "chest-press",
       "name": "Chest Press",
       "short": "CP",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Chest"
@@ -631,7 +652,7 @@
       "id": "shoulder-press",
       "name": "Shoulder Press",
       "short": "SP",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Front delts",
@@ -655,7 +676,7 @@
       "id": "plate-loaded",
       "name": "Plate-Loaded Machines",
       "short": "PL",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Chest",
@@ -683,7 +704,7 @@
       "id": "cable-station",
       "name": "Cable Station",
       "short": "CB",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Chest",
@@ -709,7 +730,7 @@
       "id": "cybex-total-access",
       "name": "Accessible Machines (Cybex Total Access)",
       "short": "TA",
-      "zone": "machines",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Chest",
@@ -734,7 +755,7 @@
       "id": "ube",
       "name": "Upper Body Ergometer",
       "short": "UB",
-      "zone": "machines",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",
@@ -760,7 +781,7 @@
       "id": "half-racks",
       "name": "Half Racks (×9)",
       "short": "HR",
-      "zone": "racks",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Quads",
@@ -788,7 +809,7 @@
       "id": "deadlift",
       "name": "Platforms / Deadlift",
       "short": "DL",
-      "zone": "racks",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Hamstrings",
@@ -815,7 +836,7 @@
       "id": "nautilus-one",
       "name": "Nautilus One Circuit",
       "short": "N1",
-      "zone": "cozy",
+      "category": "machines",
       "muscles": {
         "primary": [
           "Full body"
@@ -840,7 +861,7 @@
       "id": "light-dumbbells",
       "name": "Light Dumbbells",
       "short": "LD",
-      "zone": "cozy",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Biceps",
@@ -865,7 +886,7 @@
       "id": "stretch",
       "name": "Stretch Area",
       "short": "SA",
-      "zone": "cozy",
+      "category": "stretch",
       "muscles": {
         "primary": [
           "Mobility"
@@ -889,7 +910,7 @@
       "id": "synergy-360",
       "name": "Synergy 360 Rig",
       "short": "S3",
-      "zone": "playground",
+      "category": "bodyweight",
       "muscles": {
         "primary": [
           "Full body",
@@ -913,7 +934,7 @@
       "id": "trx",
       "name": "TRX Suspension",
       "short": "TX",
-      "zone": "playground",
+      "category": "bodyweight",
       "muscles": {
         "primary": [
           "Abs",
@@ -939,7 +960,7 @@
       "id": "dumbbells",
       "name": "Main Dumbbell Area",
       "short": "DB",
-      "zone": "free-weights",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Chest",
@@ -966,7 +987,7 @@
       "id": "bench-press",
       "name": "Barbell Benches",
       "short": "BP",
-      "zone": "free-weights",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Chest"
@@ -990,7 +1011,7 @@
       "id": "monkey-bars",
       "name": "Monkey Bars",
       "short": "MB",
-      "zone": "crossprey",
+      "category": "bodyweight",
       "muscles": {
         "primary": [
           "Lats",
@@ -1016,7 +1037,7 @@
       "id": "olympic-platform",
       "name": "Olympic Platforms (×2)",
       "short": "OP",
-      "zone": "crossprey",
+      "category": "free-weights",
       "muscles": {
         "primary": [
           "Full body",
@@ -1042,7 +1063,7 @@
       "id": "slam-wall",
       "name": "Slam Wall",
       "short": "SW",
-      "zone": "crossprey",
+      "category": "bodyweight",
       "muscles": {
         "primary": [
           "Full body",
@@ -1067,7 +1088,7 @@
       "id": "air-bike",
       "name": "Air Bikes",
       "short": "AB",
-      "zone": "crossprey",
+      "category": "cardio",
       "muscles": {
         "primary": [
           "Cardio",

@@ -8,7 +8,7 @@ const machine = {
   id: 'leg-press',
   name: 'Leg Press',
   short: 'LP',
-  zone: 'machines',
+  category: 'machines',
   muscles: { primary: ['Quads'], secondary: [] },
   steps: ['Sit, feet on the plate, push.'],
   tips: [],
@@ -21,7 +21,11 @@ const taxonomy = {
     { name: 'Full body', region: 'lower', diagram: [], aliases: [] },
   ],
 };
-const file = (machines, zones = [{ id: 'machines', name: 'Machines' }], tax = taxonomy) => ({ ...tax, zones, machines });
+const CATEGORIES = [
+  { id: 'machines', name: 'Machines', kinds: [{ id: 'plate-loaded', name: 'Plate-loaded', explain: 'You load plates.' }] },
+  { id: 'cardio', name: 'Cardio', kinds: [] },
+];
+const file = (machines, categories = CATEGORIES, tax = taxonomy) => ({ ...tax, categories, machines });
 const errorsFor = (changes) => validateMachines(file([{ ...machine, ...changes }])).errors;
 
 test('the real machines.json passes', () => {
@@ -55,8 +59,18 @@ test('a repeated short is only a warning', () => {
   assert.match(r.warnings[0], /also used by leg-press/);
 });
 
-test('zone must be one of the zones', () => {
-  assert.match(errorsFor({ zone: 'roof' })[0], /zone "roof"/);
+test('category must exist; kind is optional but must belong to that category', () => {
+  assert.match(errorsFor({ category: 'roof' })[0], /category "roof"/);
+  assert.deepEqual(errorsFor({ kind: 'plate-loaded' }), []);
+  assert.match(errorsFor({ kind: 'cable' })[0], /kind "cable" is not a kind of machines/);
+  assert.match(errorsFor({ category: 'cardio', kind: 'plate-loaded' })[0], /it has none/);
+});
+
+test('categories: unique ids, names, and every kind explained', () => {
+  const errs = (categories) => validateMachines(file([machine], categories)).errors;
+  assert.match(errs([...CATEGORIES, { id: 'cardio', name: 'Again', kinds: [] }])[0], /duplicate id/);
+  assert.match(errs([{ id: 'machines', name: 'Machines', kinds: [{ id: 'x', name: 'X' }] }])[0], /"explain"/);
+  assert.match(errs([{ id: 'machines', name: 'Machines' }])[0], /"kinds" must be a list/);
 });
 
 test('muscles: at least one primary, only names from the muscle list in the same file', () => {
@@ -72,11 +86,11 @@ test('steps: at least one, none empty; tips must be a list', () => {
 });
 
 test('taxonomy: muscles need a known region and real diagram areas; regions and names are unique', () => {
-  const bad = (muscles, regions = taxonomy.regions) => validateMachines(file([machine], undefined, { regions, muscles: [...taxonomy.muscles, ...muscles] })).errors;
+  const bad = (muscles, regions = taxonomy.regions) => validateMachines(file([machine], CATEGORIES, { regions, muscles: [...taxonomy.muscles, ...muscles] })).errors;
   assert.match(bad([{ name: 'Neck', region: 'head', diagram: [], aliases: [] }])[0], /region "head"/);
   assert.match(bad([{ name: 'Neck', region: 'lower', diagram: ['neck'], aliases: [] }])[0], /"diagram"/);
   assert.match(bad([{ name: 'Neck', region: 'lower', diagram: [], aliases: 'neck' }])[0], /"aliases"/);
   assert.match(bad([{ name: 'Quads', region: 'lower', diagram: [], aliases: [] }])[0], /listed twice/);
   assert.match(bad([], [...taxonomy.regions, { id: 'lower', name: 'Again' }])[0], /duplicate id/);
-  assert.match(validateMachines({ zones: [], machines: [] }).errors[0], /"regions", "muscles"/);
+  assert.match(validateMachines({ zones: [], machines: [] }).errors[0], /"regions", "muscles", "categories"/);
 });

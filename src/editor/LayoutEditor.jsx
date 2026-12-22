@@ -17,7 +17,6 @@ import { historyReducer, initialHistory } from './history.js';
 import { ALL, UNLABELED, filterItems, idNumber, isUnlabeled, nextUnlabeled } from './itemList.js';
 import { MIXED, commonValue, duplicateItems, moveItems, nextId, setFields, toggleId } from './editing.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
-import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
 
 // The build check searches dist/ for this exact string; it must only ever exist in editor code.
@@ -55,11 +54,14 @@ function toFeet(svg, event) {
   return point.matrixTransform(svg.getScreenCTM().inverse());
 }
 
+/** Drafts saved before "zone" was renamed "area" (Spec 03 step 6) still use the old field. */
+const withAreas = (items) => items.map(({ zone, ...it }) => (zone === undefined || it.area !== undefined ? it : { ...it, area: zone }));
+
 function readDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY));
-    if (Array.isArray(draft)) return { items: draft, source: level.meta.source ?? 'sketch' }; // older drafts: just the items
-    return Array.isArray(draft?.items) ? draft : null;
+    if (Array.isArray(draft)) return { items: withAreas(draft), source: level.meta.source ?? 'sketch' }; // older drafts: just the items
+    return Array.isArray(draft?.items) ? { ...draft, items: withAreas(draft.items) } : null;
   } catch {
     return null;
   }
@@ -81,6 +83,18 @@ function loadStart() {
 /** Where an underlay image sits on the map, in feet. Height follows the image's own aspect ratio. */
 function defaultPlacement(name, view) {
   return KNOWN_PLACEMENTS[name] ?? { x: view.x, y: view.y, width: view.width };
+}
+
+/** The floor's named areas (layout file → "areas"), plus "none". */
+function AreaOptions() {
+  return (
+    <>
+      <option value="">none</option>
+      {level.areas.map((a) => (
+        <option key={a}>{a}</option>
+      ))}
+    </>
+  );
 }
 
 function Field({ label, children }) {
@@ -139,7 +153,7 @@ export default function LayoutEditor() {
   const unlabeledCount = items.filter(isUnlabeled).length;
   const savedKey = layoutKey(saved.items, saved.source);
   const dirty = layoutKey(items, source) !== savedKey;
-  const check = validateLayout({ meta: level.meta, items }, { machineIds: MACHINE_IDS, base: level.base, knownZones: KNOWN_ZONES });
+  const check = validateLayout({ meta: level.meta, areas: level.areas, items }, { machineIds: MACHINE_IDS, base: level.base });
 
   // Crash recovery: keep unsaved edits in localStorage; once they are saved (or discarded) the draft goes away.
   useEffect(() => {
@@ -327,7 +341,7 @@ export default function LayoutEditor() {
       id: nextId(items, 'i'),
       name: 'New item',
       type: 'machine',
-      zone: selected?.zone ?? '',
+      area: selected?.area ?? '',
       x: round1(view.x + view.width / 2),
       y: round1(view.y + view.height / 2),
       rotation: 0,
@@ -349,10 +363,10 @@ export default function LayoutEditor() {
   }
   duplicateRef.current = duplicateSelected;
 
-  // ---------- bulk edit: set machine / zone / status on every selected item ----------
+  // ---------- bulk edit: set machine / area / status on every selected item ----------
   const MIXED_OPTION = '__mixed__'; // a select's value while the selected items disagree
   const bulkValue = (field) => commonValue(selectedItems, field);
-  /** One change to many items is one undo step (typing a zone merges, like any field). */
+  /** One change to many items is one undo step (quick repeated changes of one field merge, like any field). */
   const bulkSet = (field, value) =>
     changeItems((prev) => setFields(prev, selection, { [field]: value }), `bulk-${field}-${selection.join()}`);
 
@@ -371,6 +385,7 @@ export default function LayoutEditor() {
 
   /** The whole layout file: a meta block with today's date, plus the items. */
   const buildLayout = () => ({
+    areas: level.areas,
     meta: { ...level.meta, version: FORMAT_VERSION, updated: today(), source, units: 'ft', floor: level.label },
     items,
   });
@@ -678,13 +693,18 @@ export default function LayoutEditor() {
                   ))}
                 </select>
               </Field>
-              <Field label="Zone">
-                <input
-                  list="zones"
-                  value={bulkValue('zone') === MIXED ? '' : (bulkValue('zone') ?? '')}
-                  placeholder={bulkValue('zone') === MIXED ? '(mixed)' : ''}
-                  onChange={(e) => bulkSet('zone', e.target.value)}
-                />
+              <Field label="Area">
+                <select
+                  value={bulkValue('area') === MIXED ? MIXED_OPTION : (bulkValue('area') ?? '')}
+                  onChange={(e) => bulkSet('area', e.target.value)}
+                >
+                  {bulkValue('area') === MIXED && (
+                    <option value={MIXED_OPTION} disabled>
+                      (mixed)
+                    </option>
+                  )}
+                  <AreaOptions />
+                </select>
               </Field>
               <Field label="Status">
                 <select
@@ -725,8 +745,10 @@ export default function LayoutEditor() {
               <Field label="Type">
                 <input list="types" value={selected.type} onChange={(e) => edit('type', e.target.value)} />
               </Field>
-              <Field label="Zone">
-                <input list="zones" value={selected.zone} onChange={(e) => edit('zone', e.target.value)} />
+              <Field label="Area">
+                <select value={selected.area ?? ''} onChange={(e) => edit('area', e.target.value)}>
+                  <AreaOptions />
+                </select>
               </Field>
               <Field label="Status">
                 <select value={selected.status} onChange={(e) => edit('status', e.target.value)}>
@@ -760,11 +782,6 @@ export default function LayoutEditor() {
           <datalist id="types">
             {unique(items.map((it) => it.type)).map((t) => (
               <option key={t} value={t} />
-            ))}
-          </datalist>
-          <datalist id="zones">
-            {unique(items.map((it) => it.zone)).map((z) => (
-              <option key={z} value={z} />
             ))}
           </datalist>
         </aside>

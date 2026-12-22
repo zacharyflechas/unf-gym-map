@@ -3,8 +3,8 @@
  *
  *   { "regions":  [{ id, name }],                                   body regions: Lower body, Upper body, …
  *     "muscles":  [{ name, plain?, region, diagram, aliases }],       the muscle taxonomy (see muscleRegions.js)
- *     "zones":    [{ id, name }],
- *     "machines": [{ id, name, short, zone, muscles: { primary, secondary }, steps, tips }] }
+ *     "categories": [{ id, name, kinds: [{ id, name, explain }] }],   Cardio, Machines (Selectorized, …), …
+ *     "machines": [{ id, name, short, category, kind?, muscles: { primary, secondary }, steps, tips }] }
  *
  * validateMachines() returns human-readable { errors, warnings }. It runs in `npm run validate`,
  * `npm run build` (prebuild), the editor's save endpoint, and the editor itself.
@@ -24,9 +24,9 @@ const isTextList = (v) => Array.isArray(v) && v.every(isText);
 export function validateMachines(data) {
   const errors = [];
   const warnings = [];
-  const lists = ['regions', 'muscles', 'zones', 'machines'];
+  const lists = ['regions', 'muscles', 'categories', 'machines'];
   if (!data || typeof data !== 'object' || !lists.every((k) => Array.isArray(data[k]))) {
-    errors.push('The file must be an object with "regions", "muscles", "zones" and "machines" lists.');
+    errors.push('The file must be an object with "regions", "muscles", "categories" and "machines" lists.');
     return { errors, warnings };
   }
 
@@ -53,13 +53,24 @@ export function validateMachines(data) {
     if (!isTextList(mu.aliases)) errors.push(`${label}: "aliases" must be a list of search words (it can be empty).`);
   });
 
-  const zoneIds = new Set();
-  data.zones.forEach((z, i) => {
-    const label = z?.id ? `Zone ${z.id}` : `Zone #${i + 1}`;
-    if (!isText(z?.id)) errors.push(`${label}: missing "id".`);
-    else if (zoneIds.has(z.id)) errors.push(`${label}: duplicate id.`);
-    else zoneIds.add(z.id);
-    if (!isText(z?.name)) errors.push(`${label}: missing "name".`);
+  // ---------- categories (map color + legend) and their kinds (shown in the panel) ----------
+  const kindsOf = new Map(); // category id → its kind ids
+  data.categories.forEach((c, i) => {
+    const label = c?.id ? `Category ${c.id}` : `Category #${i + 1}`;
+    if (!isText(c?.id)) return errors.push(`${label}: missing "id".`);
+    if (kindsOf.has(c.id)) errors.push(`${label}: duplicate id.`);
+    if (!isText(c.name)) errors.push(`${label}: missing "name".`);
+    if (!Array.isArray(c.kinds)) return errors.push(`${label}: "kinds" must be a list (it can be empty).`);
+    const kinds = [];
+    c.kinds.forEach((k, j) => {
+      const kLabel = `${label}, kind ${k?.id ?? `#${j + 1}`}`;
+      if (!isText(k?.id)) return errors.push(`${kLabel}: missing "id".`);
+      if (kinds.includes(k.id)) errors.push(`${kLabel}: duplicate id.`);
+      kinds.push(k.id);
+      if (!isText(k.name)) errors.push(`${kLabel}: missing "name".`);
+      if (!isText(k.explain)) errors.push(`${kLabel}: missing "explain" (one line for beginners).`);
+    });
+    kindsOf.set(c.id, kinds);
   });
 
   const ids = new Set();
@@ -79,7 +90,10 @@ export function validateMachines(data) {
     else if (shorts.has(m.short)) warnings.push(`${label}: short "${m.short}" is also used by ${shorts.get(m.short)}.`);
     else shorts.set(m.short, m.id);
 
-    if (!zoneIds.has(m.zone)) errors.push(`${label}: zone "${m.zone}" is not one of the zones at the top of the file.`);
+    if (!kindsOf.has(m.category)) errors.push(`${label}: category "${m.category}" is not one of: ${[...kindsOf.keys()].join(', ')}.`);
+    else if (m.kind !== undefined && !kindsOf.get(m.category).includes(m.kind)) {
+      errors.push(`${label}: kind "${m.kind}" is not a kind of ${m.category} (${kindsOf.get(m.category).join(', ') || 'it has none'}).`);
+    }
 
     const { primary, secondary } = m.muscles ?? {};
     if (!isTextList(primary) || primary.length === 0) errors.push(`${label}: needs at least one primary muscle.`);
