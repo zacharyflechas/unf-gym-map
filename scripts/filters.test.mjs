@@ -55,7 +55,7 @@ test('category label shows the kind when there is one', () => {
   assert.equal(categoryLabel(machines[1]), 'Cardio');
   const legPress = { id: 'x', category: 'machines', kind: 'plate-loaded' };
   assert.equal(categoryLabel(legPress), 'Machines · Plate-loaded');
-  assert.match(kindOf(legPress).explain, /plates/);
+  assert.equal(kindOf(legPress).name, 'Plate-loaded');
   assert.equal(kindOf(machines[0]), null);
 });
 

@@ -84,8 +84,7 @@ export default function App() {
   // On phones, bring the map to the top of the screen so the machine shows above the bottom sheet.
   useEffect(() => {
     if (!focusItem || !mapRef.current || !isNarrow()) return;
-    const banner = document.querySelector('.proto-banner')?.offsetHeight ?? 0;
-    const top = mapRef.current.getBoundingClientRect().top + window.scrollY - banner - 8;
+    const top = mapRef.current.getBoundingClientRect().top + window.scrollY - 8;
     window.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [focusItem]);
 
@@ -101,12 +100,6 @@ export default function App() {
           Layout file problems (dev only, see console): {LAYOUT_ERRORS.join(' · ')}
         </div>
       )}
-      <aside className="proto-banner" aria-label="Layout notice">
-        Layout approximate, being verified.{' '}
-        <a href={FACILITY.feedbackUrl} target="_blank" rel="noopener noreferrer">
-          Spot something wrong? Tell us
-        </a>
-      </aside>
 
       <header className="header">
         <div className="header-inner">
@@ -115,7 +108,7 @@ export default function App() {
               {FACILITY.name} <span>Map</span>
             </h1>
             <p className="subtitle">
-              {FACILITY.campus} · {FACILITY.building}. Tap a machine for muscles worked and how-to steps.
+              {FACILITY.campus} · {FACILITY.building}
             </p>
           </div>
         </div>
@@ -177,12 +170,7 @@ export default function App() {
               focusItem={focusItem}
               onSelect={select}
             />
-            <p className="map-hint">Drag to move around · pinch, scroll or use + / − to zoom.</p>
             <p className="legend">
-              <span>
-                <strong>Layout approximate, being verified:</strong> traced from the official floor plan and placed from a student’s sketch.{' '}
-                Positions and names may change.
-              </span>
               <span>Red = restrooms / staff areas · Striped = stairs · Dots = building columns.</span>
             </p>
           </section>
@@ -216,7 +204,10 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        Student-made draft · Not affiliated with or endorsed by UNF · Info from public UNF pages, UNF Spinnaker and photos.
+        Not affiliated with UNF ·{' '}
+        <a href={FACILITY.feedbackUrl} target="_blank" rel="noopener noreferrer">
+          Report a mistake
+        </a>
       </footer>
 
       {selectedMachine ? (

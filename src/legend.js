@@ -13,7 +13,7 @@ const machineById = new Map(MACHINES.map((m) => [m.id, m]));
 /** The legend group (category) for a layout item, from the machine it links to. */
 export const legendGroupOf = (item) => LEGEND.find((g) => g.id === machineById.get(item.machineId)?.category) ?? NOT_IDENTIFIED;
 
-/** A machine's kind within its category (e.g. Plate-loaded), with its one-line explanation, or null. */
+/** A machine's kind within its category (e.g. Plate-loaded), or null. */
 export function kindOf(machine) {
   const category = CATEGORIES.find((c) => c.id === machine.category);
   return category?.kinds.find((k) => k.id === machine.kind) ?? null;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { categoryLabel, kindOf } from '../legend.js';
+import { categoryLabel } from '../legend.js';
 import MuscleDiagram from './MuscleDiagram.jsx';
 import { muscleInfo, notOnDiagram } from '../muscleRegions.js';
 
@@ -29,7 +29,6 @@ export function MachineCard({ machine, closeButton = null }) {
         <div>
           <p className="detail-kicker">{categoryLabel(machine)}</p>
           <h2 id="detail-title">{machine.name}</h2>
-          {kindOf(machine) && <p className="detail-kind">{kindOf(machine).explain}</p>}
           {machine.model && <p className="detail-kind">Model: {machine.model}</p>}
         </div>
         {closeButton}
@@ -96,11 +95,6 @@ export function MachineCard({ machine, closeButton = null }) {
             </ul>
           </section>
         )}
-
-        <p className="disclaimer">
-          General guidance only. Start light, and ask Rec Center staff if you’re unsure how to use a machine. The map layout is
-          approximate and still being verified.
-        </p>
       </div>
     </>
   );

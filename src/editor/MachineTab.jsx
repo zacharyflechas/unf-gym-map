@@ -111,7 +111,7 @@ function IdField({ machine, takenIds, onRename }) {
   const problem = !MACHINE_ID_PATTERN.test(draft) ? 'lowercase-with-dashes, e.g. leg-press-45' : draft !== machine.id && takenIds.includes(draft) ? 'already used' : null;
   const apply = () => (problem ? setDraft(machine.id) : onRename(draft));
   return (
-    <Field label="id (can change until the first save, then it's locked)">
+    <Field label="id (locked after the first save)">
       <input value={draft} onChange={(e) => setDraft(e.target.value.trim())} onBlur={apply} onKeyDown={(e) => e.key === 'Enter' && apply()} />
       {problem && <small className="bad">{problem}</small>}
     </Field>
@@ -148,7 +148,7 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
   const setText = (field) => (e) => set({ [field]: e.target.value }, `m-${machine.id}-${field}`);
 
   function add() {
-    const name = window.prompt('Name of the new machine (you can change it later):');
+    const name = window.prompt('Machine name:');
     if (!name?.trim()) return;
     const m = newMachine(data, name.trim());
     onChange((d) => ({ ...d, machines: addMachine(d.machines, m) }));
@@ -188,7 +188,7 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
                     !
                   </span>
                 )}
-                <span className="mt-count" title="Items on the map linked to this machine">
+                <span className="mt-count" title="Items on the map">
                   {usage(m.id).length}
                 </span>
               </button>
@@ -199,7 +199,7 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
 
       <section className="mt-form" aria-label="Machine info">
         {!machine ? (
-          <p className="hint-dark">Pick a machine on the left, or add one. Everything here saves with the same Save (Ctrl+S) and undoes with Ctrl+Z.</p>
+          <p className="hint-dark">Pick a machine, or add one.</p>
         ) : (
           <>
             <div className="mt-title">
@@ -220,11 +220,11 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
               <Field label="Name" wide>
                 <input value={machine.name} onChange={setText('name')} />
               </Field>
-              <Field label="Short (2 letters, List view badge)">
+              <Field label="Short code">
                 <input value={machine.short} maxLength={2} onChange={(e) => set({ short: e.target.value.toUpperCase() }, `m-${machine.id}-short`)} />
               </Field>
               {savedIds.includes(machine.id) ? (
-                <Field label="id (locked: map items link to it)">
+                <Field label="id (locked)">
                   <input value={machine.id} readOnly />
                 </Field>
               ) : (
@@ -237,7 +237,7 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
                   }}
                 />
               )}
-              <Field label="Category (map color + legend)">
+              <Field label="Category">
                 <select
                   value={machine.category}
                   onChange={(e) => {
@@ -257,13 +257,13 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
                 <select value={machine.kind ?? ''} onChange={(e) => set({ kind: e.target.value || undefined })} disabled={!category?.kinds.length}>
                   <option value="">{category?.kinds.length ? 'not set' : 'none for this category'}</option>
                   {category?.kinds.map((k) => (
-                    <option key={k.id} value={k.id} title={k.explain}>
+                    <option key={k.id} value={k.id}>
                       {k.name}
                     </option>
                   ))}
                 </select>
               </Field>
-              <Field label="Model (brand + model, from the machine's plate)" wide>
+              <Field label="Model" wide>
                 <input value={machine.model ?? ''} placeholder="e.g. Hammer Strength ISO-Lateral Leg Press" onChange={setText('model')} />
               </Field>
             </div>
@@ -271,10 +271,10 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
             <MusclePicker label="Primary muscles" level="primary" machine={machine} data={data} onMuscles={(muscles) => set({ muscles })} />
             <MusclePicker label="Secondary muscles" level="secondary" machine={machine} data={data} onMuscles={(muscles) => set({ muscles })} />
 
-            <ListEditor label="How to (steps)" rows={machine.steps} placeholder="One step" group={`m-${machine.id}-steps`} onRows={(steps, group) => set({ steps }, group)} />
+            <ListEditor label="Steps" rows={machine.steps} placeholder="One step" group={`m-${machine.id}-steps`} onRows={(steps, group) => set({ steps }, group)} />
             <ListEditor label="Tips" rows={machine.tips} placeholder="One tip" group={`m-${machine.id}-tips`} onRows={(tips, group) => set({ tips }, group)} />
             <ListEditor
-              label="Focus (how to bias muscles)"
+              label="Focus"
               rows={machine.focus ?? []}
               placeholder="e.g. Feet high and wide → more glutes"
               group={`m-${machine.id}-focus`}
@@ -285,7 +285,7 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
               <span className="mt-label">Used by {usage(machine.id).length} item(s) on the map</span>
               <div className="mt-usage-list">
                 {usage(machine.id).map((it) => (
-                  <button key={it.id} onClick={() => onJumpToItem(it)} title="Show it on the map">
+                  <button key={it.id} onClick={() => onJumpToItem(it)}>
                     #{idNumber(it)} {it.name}
                   </button>
                 ))}
@@ -295,14 +295,14 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
             <button className="mt-delete" onClick={remove} disabled={usage(machine.id).length > 0}>
               Delete machine
             </button>
-            {usage(machine.id).length > 0 && <small className="hint-dark"> Unlink the items above first (Layout tab → Machine info: none).</small>}
+            {usage(machine.id).length > 0 && <small className="hint-dark"> Unlink its items first.</small>}
           </>
         )}
       </section>
 
       {machine && showPreview && (
-        <aside className="mt-preview" aria-label="Preview: what visitors see">
-          <p className="mt-preview-label">Preview: what visitors see (updates as you type)</p>
+        <aside className="mt-preview" aria-label="Preview">
+          <p className="mt-preview-label">Preview</p>
           <div className="detail">
             <MachineCard machine={machine} />
           </div>

@@ -22,7 +22,7 @@ const taxonomy = {
   ],
 };
 const CATEGORIES = [
-  { id: 'machines', name: 'Machines', kinds: [{ id: 'plate-loaded', name: 'Plate-loaded', explain: 'You load plates.' }] },
+  { id: 'machines', name: 'Machines', kinds: [{ id: 'plate-loaded', name: 'Plate-loaded' }] },
   { id: 'cardio', name: 'Cardio', kinds: [] },
 ];
 const file = (machines, categories = CATEGORIES, tax = taxonomy) => ({ ...tax, categories, machines });
@@ -66,10 +66,10 @@ test('category must exist; kind is optional but must belong to that category', (
   assert.match(errorsFor({ category: 'cardio', kind: 'plate-loaded' })[0], /it has none/);
 });
 
-test('categories: unique ids, names, and every kind explained', () => {
+test('categories: unique ids and names; kinds is a list', () => {
   const errs = (categories) => validateMachines(file([machine], categories)).errors;
   assert.match(errs([...CATEGORIES, { id: 'cardio', name: 'Again', kinds: [] }])[0], /duplicate id/);
-  assert.match(errs([{ id: 'machines', name: 'Machines', kinds: [{ id: 'x', name: 'X' }] }])[0], /"explain"/);
+  assert.match(errs([{ id: 'machines', name: 'Machines', kinds: [{ id: 'x' }] }])[0], /missing "name"/);
   assert.match(errs([{ id: 'machines', name: 'Machines' }])[0], /"kinds" must be a list/);
 });
 
@@ -105,11 +105,11 @@ test('unfinished machines (no primary muscle / no steps yet): errors for the bui
   const unfinished = { ...machine, muscles: { primary: [], secondary: [] }, steps: [] };
   const strict = validateMachines(file([unfinished]));
   assert.equal(strict.errors.length, 2);
-  assert.match(strict.errors[0], /before building the site/);
+  assert.match(strict.errors[0], /Finish it before building/);
   const editor = validateMachines(file([unfinished]), { allowUnfinished: true });
   assert.deepEqual(editor.errors, []);
   assert.equal(editor.warnings.length, 2);
-  assert.match(editor.warnings[0], /unfinished: fine to save/);
+  assert.match(editor.warnings[0], /Unfinished: saves/);
   // a broken shape is still an error either way
   assert.match(validateMachines(file([{ ...machine, steps: 'push' }]), { allowUnfinished: true }).errors[0], /"steps" must be a list/);
 });

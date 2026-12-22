@@ -106,5 +106,5 @@ test('an unfinished machine (made from a map item, not filled in yet) can be sav
   const unfinished = { ...machine, id: 'donkey-calf-raise', short: 'DC', muscles: { primary: [], secondary: [] }, steps: [] };
   const r = checkSave(machinesBody(machineFile([machine, unfinished])), onDisk(), deps);
   assert.equal(r.status, 200);
-  assert.match(r.reply.warnings.join('\n'), /unfinished/);
+  assert.match(r.reply.warnings.join('\n'), /Unfinished/);
 });

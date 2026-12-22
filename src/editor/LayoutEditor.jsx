@@ -443,7 +443,7 @@ export default function LayoutEditor() {
   }
 
   function discardChanges() {
-    if (!window.confirm(`Throw away all unsaved edits (layout and machine info) and go back to the saved files?`)) return;
+    if (!window.confirm('Discard all unsaved changes?')) return;
     change(() => saved); // undoable too
     setRecovered(null);
     select(null);
@@ -577,9 +577,9 @@ export default function LayoutEditor() {
 
       {recovered && (
         <div className="recover-bar" role="alert">
-          Recovered unsaved edits from your last session{recovered.at ? ` (${recovered.at.toLocaleString()})` : ''}. Save to keep
-          them, or <button onClick={discardChanges}>discard them</button>.
-          {recovered.stale && <strong> A data file has changed since then (git pull?): saving will replace that version.</strong>}
+          Recovered unsaved edits{recovered.at ? ` from ${recovered.at.toLocaleString()}` : ''}. Save to keep them, or{' '}
+          <button onClick={discardChanges}>discard them</button>.
+          {recovered.stale && <strong> The files changed since then. Saving overwrites them.</strong>}
         </div>
       )}
 
@@ -621,8 +621,8 @@ export default function LayoutEditor() {
             </label>
           ))}
         <span className="hint">
-          Ctrl+S saves · naming an item creates its machine · Ctrl+Z undo, Ctrl+Shift+Z redo · Ctrl+D duplicate (shares the machine) · Shift+click multi-select · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
-          15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft) · N = next unlabeled
+          Ctrl+S save · Ctrl+Z / Ctrl+Shift+Z undo, redo · Ctrl+D duplicate · Shift+click select more · arrows nudge (Shift: 5 ft) ·
+          Shift while rotating: 15° steps · N next unlabeled · 0 fit
         </span>
       </div>
       )}
@@ -657,7 +657,7 @@ export default function LayoutEditor() {
             className="next-unlabeled"
             onClick={goNextUnlabeled}
             disabled={unlabeledCount === 0}
-            title="Select and center the next unlabeled machine (N)"
+            title="N"
           >
             Next unlabeled ({unlabeledCount} left)
           </button>
@@ -772,12 +772,8 @@ export default function LayoutEditor() {
           {selectedItems.length > 1 ? (
             <>
               <h2>{selectedItems.length} items selected</h2>
-              <p className="hint-dark">Drag any of them to move them together. Arrow keys nudge all of them. Shift+click adds or removes one.</p>
-              <p className="hint-dark">
-                Changing a field below sets it on all {selectedItems.length}. <em>(mixed)</em> means they differ now; it stays that way
-                unless you change it.
-              </p>
-              <Field label="Machine info (muscles, how-to)">
+              <p className="hint-dark">Changes apply to all {selectedItems.length}.</p>
+              <Field label="Machine">
                 <select
                   value={bulkValue('machineId') === MIXED ? MIXED_OPTION : (bulkValue('machineId') ?? '')}
                   onChange={(e) => bulkSet('machineId', e.target.value || undefined)}
@@ -836,11 +832,11 @@ export default function LayoutEditor() {
               </ul>
             </>
           ) : !selected ? (
-            <p>Click an item to edit it. Shift+click to select more than one. Numbers match questions-2f.md.</p>
+            <p>Click an item to edit it.</p>
           ) : (
             <>
               <h2>{selected.id}</h2>
-              <Field label="Name (required)">
+              <Field label="Name">
                 <input
                   value={selected.name}
                   required
@@ -872,7 +868,7 @@ export default function LayoutEditor() {
                   ))}
                 </select>
               </Field>
-              <Field label="Machine info (muscles, how-to)">
+              <Field label="Machine">
                 <select value={selected.machineId ?? ''} onChange={(e) => edit('machineId', e.target.value || undefined)}>
                   <option value="">none</option>
                   {MACHINES.map((m) => (
@@ -887,12 +883,12 @@ export default function LayoutEditor() {
                   <>
                     <small className="hint-dark">
                       {usageCount(history.doc, selected.machineId) === 1
-                        ? 'Its own machine (only this item).'
-                        : `Shared by ${usageCount(history.doc, selected.machineId)} items (e.g. a row of the same machine).`}
+                        ? 'Own machine'
+                        : `Shared by ${usageCount(history.doc, selected.machineId)} items`}
                     </small>
                     <button onClick={() => openMachine(selected.machineId)}>Open in Machine info →</button>
                     {usageCount(history.doc, selected.machineId) > 1 && !isPlaceholderName(selected.name) && (
-                      <button onClick={makeOwnMachine} title="Unshare: a new machine named after this item, starting as a copy">
+                      <button onClick={makeOwnMachine}>
                         Make this its own machine
                       </button>
                     )}

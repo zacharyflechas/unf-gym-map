@@ -35,7 +35,6 @@ export default function ItemDetail({ item, closing = false, onClose }) {
           <section className="card">
             <p>No how-to info for this item yet.</p>
           </section>
-          <p className="disclaimer">The layout is approximate and still being verified, so names and positions may change.</p>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@
  *
  *   { "regions":  [{ id, name }],                                   body regions: Lower body, Upper body, …
  *     "muscles":  [{ name, plain?, region, diagram, aliases }],       the muscle taxonomy (see muscleRegions.js)
- *     "categories": [{ id, name, kinds: [{ id, name, explain }] }],   Cardio, Machines (Selectorized, …), …
+ *     "categories": [{ id, name, kinds: [{ id, name }] }],   Cardio, Machines (Selectorized, …), …
  *     "machines": [{ id, name, short, category, kind?, model?, muscles: { primary, secondary }, steps, tips, focus? }] }
  *       model – brand + model from the machine's plate (helps tell similar machines apart)
  *       focus – short notes on biasing muscles, e.g. "Feet high and wide → more glutes"
@@ -32,8 +32,8 @@ export function validateMachines(data, { allowUnfinished = false } = {}) {
   const warnings = [];
   const unfinished = (message) =>
     allowUnfinished
-      ? warnings.push(`${message} (unfinished: fine to save, but the site won't build until it's done)`)
-      : errors.push(`${message} Finish it in the editor's Machine info tab before building the site.`);
+      ? warnings.push(`${message} Unfinished: saves, but won't build.`)
+      : errors.push(`${message} Finish it before building.`);
   const lists = ['regions', 'muscles', 'categories', 'machines'];
   if (!data || typeof data !== 'object' || !lists.every((k) => Array.isArray(data[k]))) {
     errors.push('The file must be an object with "regions", "muscles", "categories" and "machines" lists.');
@@ -78,7 +78,6 @@ export function validateMachines(data, { allowUnfinished = false } = {}) {
       if (kinds.includes(k.id)) errors.push(`${kLabel}: duplicate id.`);
       kinds.push(k.id);
       if (!isText(k.name)) errors.push(`${kLabel}: missing "name".`);
-      if (!isText(k.explain)) errors.push(`${kLabel}: missing "explain" (one line for beginners).`);
     });
     kindsOf.set(c.id, kinds);
   });

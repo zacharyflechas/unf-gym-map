@@ -14,19 +14,7 @@ a { color: var(--color-brand); }
 /* Visible focus ring for keyboard users on everything that can take focus. */
 :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 
-/* ---------- banner + header ---------- */
-.proto-banner {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  padding: 6px var(--space-3);
-  background: var(--color-note-bg);
-  color: var(--color-note-text);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-.proto-banner a { color: inherit; font-weight: 700; }
-
+/* ---------- header ---------- */
 .header { background: var(--color-header-bg); color: var(--color-header-text); padding: 18px var(--space-4) 20px; }
 .header-inner, .main, .footer { max-width: 1100px; margin: 0 auto; }
 .header-inner { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
@@ -130,7 +118,6 @@ a { color: var(--color-brand); }
 .gym-map:focus-visible { outline-offset: -3px; }
 .map-controls { position: absolute; top: var(--space-2); right: var(--space-2); display: flex; gap: var(--space-1); }
 .map-btn { min-width: var(--tap); padding: 0 var(--space-3); box-shadow: var(--shadow-1); font-size: var(--text-md); }
-.map-hint { margin: var(--space-2) var(--space-1) 0; font-size: var(--text-xs); color: var(--color-text-soft); }
 
 /* Base map (traced floor plan, units = feet) */
 .base-rec { fill: var(--map-floor); stroke: var(--map-wall); stroke-width: 0.8; stroke-linejoin: round; }
@@ -237,7 +224,7 @@ a { color: var(--color-brand); }
   padding: var(--space-4) var(--space-4) 14px;
 }
 .detail-kicker { margin: 0; font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
-.detail-kind { margin: 4px 0 0; font-size: var(--text-sm); opacity: 0.9; } /* what the kind means, for beginners */
+.detail-kind { margin: 4px 0 0; font-size: var(--text-sm); opacity: 0.9; }
 .detail-header h2 { margin: 2px 0 0; font-size: var(--text-lg); }
 .close-btn {
   flex: none;
