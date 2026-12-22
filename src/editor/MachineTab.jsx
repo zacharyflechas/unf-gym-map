@@ -5,11 +5,22 @@
  * It never changes data itself: every edit goes through `onChange(update, group)`, which runs `update` on the
  * editor's whole document ({ items, source, machines }) inside the one undo history, and Save writes both files.
  * The pure edit functions live in machineEdits.js (tested in scripts/machineEdits.test.mjs).
+ * The preview on the right is the site's real panel content (MachineCard), so it shows exactly what visitors see.
  */
 import { useEffect, useState } from 'react';
 import { addMachine, moveInList, newMachine, removeFromList, removeMachine, renameMachine, replaceInList, setMuscleLevel, updateMachine } from './machineEdits.js';
 import { MACHINE_ID_PATTERN } from '../machineSchema.js';
 import { idNumber } from './itemList.js';
+import { MachineCard } from '../components/MachineDetail.jsx';
+
+const PREVIEW_KEY = 'editor-machine-preview'; // remembers Preview on/off in this browser (a convenience only)
+const readPreview = () => {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
 
 const FILTERS = { all: 'All machines', unused: 'Not on the map yet', problems: 'With problems' };
 
@@ -111,6 +122,15 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
   const data = doc.machines;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
+  const [showPreview, setShowPreview] = useState(readPreview);
+  function togglePreview() {
+    setShowPreview(!showPreview);
+    try {
+      localStorage.setItem(PREVIEW_KEY, showPreview ? 'off' : 'on');
+    } catch {
+      // storage blocked: the toggle still works for this visit
+    }
+  }
 
   const usage = (id) => doc.items.filter((it) => it.machineId === id);
   // errors and warnings (e.g. "unfinished") for one machine: its to-do list
@@ -182,7 +202,12 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
           <p className="hint-dark">Pick a machine on the left, or add one. Everything here saves with the same Save (Ctrl+S) and undoes with Ctrl+Z.</p>
         ) : (
           <>
-            <h2>{machine.name || '(no name)'}</h2>
+            <div className="mt-title">
+              <h2>{machine.name || '(no name)'}</h2>
+              <button className="mt-preview-toggle" onClick={togglePreview} aria-pressed={showPreview}>
+                {showPreview ? 'Hide preview' : 'Show preview'}
+              </button>
+            </div>
             {problemsOf(machine.id).length > 0 && (
               <ul className="mt-problems" role="alert">
                 {problemsOf(machine.id).map((p) => (
@@ -274,6 +299,15 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
           </>
         )}
       </section>
+
+      {machine && showPreview && (
+        <aside className="mt-preview" aria-label="Preview: what visitors see">
+          <p className="mt-preview-label">Preview: what visitors see (updates as you type)</p>
+          <div className="detail">
+            <MachineCard machine={machine} />
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
