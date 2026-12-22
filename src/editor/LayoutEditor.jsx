@@ -7,12 +7,13 @@
  * (scripts/layout-save-plugin.mjs) → `npm run validate` → commit / open a PR. See README → "Update the layout".
  * Unsaved edits are also kept in localStorage, only so a crash or closed tab doesn't lose them.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { MACHINES } from '../data/gymData.js';
 import BaseMap from '../components/BaseMap.jsx';
 import { LEVEL as level } from '../levels.js';
 import { itemTransform } from '../layout.js';
 import { usePanZoom } from '../usePanZoom.js';
+import { historyReducer, initialHistory } from './history.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
@@ -97,8 +98,17 @@ export default function LayoutEditor() {
   const view = level.base.view;
 
   const [start] = useState(loadStart);
-  const [items, setItems] = useState(start.edits.items);
-  const [source, setSource] = useState(start.edits.source);
+  // The document being edited ({ items, source }) plus its undo/redo history. See history.js.
+  const [history, dispatch] = useReducer(historyReducer, start.edits, initialHistory);
+  const { items, source } = history.doc;
+  /** Change the document. `group` merges related changes into one undo step (see history.js). */
+  const change = (update, group = null) => dispatch({ type: 'change', update, group, now: Date.now() });
+  const changeItems = (update, group) =>
+    change((doc) => {
+      const next = update(doc.items);
+      return next === doc.items ? doc : { ...doc, items: next };
+    }, group);
+  const setSource = (value) => change((doc) => ({ ...doc, source: value }));
   const [saved, setSaved] = useState(start.file); // what src/data/layout-<level>.json holds, as far as we know
   const [recovered, setRecovered] = useState(start.recovered);
   const [saveState, setSaveState] = useState({ kind: 'idle' }); // idle | saving | saved (at) | error (message)
@@ -164,9 +174,14 @@ export default function LayoutEditor() {
     setUnderlay({ name: file.name, url: URL.createObjectURL(file), ...defaultPlacement(file.name, view) });
   }
 
-  const updateItem = (id, changes) =>
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...changes } : it)));
-  const edit = (field, value) => updateItem(selected.id, { [field]: value });
+  /** Change some fields of one item. Values that are already the same add no undo step. */
+  const updateItem = (id, changes, group) =>
+    changeItems((prev) => {
+      const old = prev.find((it) => it.id === id);
+      if (!old || Object.entries(changes).every(([k, v]) => old[k] === v)) return prev;
+      return prev.map((it) => (it === old ? { ...it, ...changes } : it));
+    }, group);
+  const edit = (field, value) => updateItem(selected.id, { [field]: value }, `field-${selected.id}-${field}`);
   const editNumber = (field) => (e) => edit(field, e.target.value === '' ? 0 : Number(e.target.value));
 
   // ---------- drag to move, drag the handle to rotate ----------
@@ -175,13 +190,13 @@ export default function LayoutEditor() {
     setSelectedId(item.id);
     const p = toFeet(svgRef.current, e);
     // remember where on the item we grabbed it, so it doesn't jump to the pointer
-    drag.current = { mode: 'move', id: item.id, dx: p.x - item.x, dy: p.y - item.y };
+    drag.current = { mode: 'move', id: item.id, dx: p.x - item.x, dy: p.y - item.y, group: `drag-${e.timeStamp}` };
     svgRef.current.setPointerCapture(e.pointerId); // keep getting moves even if the pointer leaves the item
   }
 
   function startRotate(e, item) {
     e.stopPropagation();
-    drag.current = { mode: 'rotate', id: item.id };
+    drag.current = { mode: 'rotate', id: item.id, group: `drag-${e.timeStamp}` }; // a whole drag = one undo step
     svgRef.current.setPointerCapture(e.pointerId);
   }
 
@@ -192,13 +207,13 @@ export default function LayoutEditor() {
     if (!d) return pz.handlers.onPointerMove(e);
     const p = toFeet(svgRef.current, e);
     if (d.mode === 'move') {
-      updateItem(d.id, { x: round1(p.x - d.dx), y: round1(p.y - d.dy) });
+      updateItem(d.id, { x: round1(p.x - d.dx), y: round1(p.y - d.dy) }, d.group);
     } else {
       const item = items.find((it) => it.id === d.id);
       // Angle from the item's center to the pointer. +90 because the handle sits straight "up" (-y) at 0°.
       let degrees = (Math.atan2(p.y - item.y, p.x - item.x) * 180) / Math.PI + 90;
       if (e.shiftKey) degrees = Math.round(degrees / 15) * 15;
-      updateItem(d.id, { rotation: (Math.round(degrees) + 360) % 360 });
+      updateItem(d.id, { rotation: (Math.round(degrees) + 360) % 360 }, d.group);
     }
   }
 
@@ -235,13 +250,29 @@ export default function LayoutEditor() {
       const move = moves[e.key];
       if (!move) return;
       e.preventDefault(); // stop the page from scrolling
-      setItems((prev) =>
-        prev.map((it) => (it.id === selectedId ? { ...it, x: round1(it.x + move[0]), y: round1(it.y + move[1]) } : it)),
+      // quick repeated nudges of one item are one undo step
+      changeItems(
+        (prev) => prev.map((it) => (it.id === selectedId ? { ...it, x: round1(it.x + move[0]), y: round1(it.y + move[1]) } : it)),
+        `nudge-${selectedId}`,
       );
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedId]);
+
+  // ---------- undo / redo: Ctrl+Z, Ctrl+Shift+Z (or Ctrl+Y). Also inside text fields, so one history covers everything. ----------
+  useEffect(() => {
+    function onKey(e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const type = key === 'z' ? (e.shiftKey ? 'redo' : 'undo') : key === 'y' ? 'redo' : null;
+      if (!type) return;
+      e.preventDefault();
+      dispatch({ type });
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // ---------- toolbar actions ----------
   function addItem() {
@@ -258,20 +289,19 @@ export default function LayoutEditor() {
       status: 'guess',
       notes: '',
     };
-    setItems([...items, item]);
+    changeItems((prev) => [...prev, item]);
     setSelectedId(item.id);
   }
 
   function deleteSelected() {
-    if (!selected || !window.confirm(`Delete "${selected.name}"?`)) return;
-    setItems(items.filter((it) => it.id !== selected.id));
+    if (!selected) return; // no "are you sure?": Ctrl+Z brings it back
+    changeItems((prev) => prev.filter((it) => it.id !== selected.id));
     setSelectedId(null);
   }
 
   function discardChanges() {
     if (!window.confirm(`Throw away all unsaved edits and go back to src/data/layout-${level.id}.json?`)) return;
-    setItems(saved.items);
-    setSource(saved.source);
+    change(() => saved); // undoable too
     setRecovered(null);
     setSelectedId(null);
   }
@@ -341,6 +371,12 @@ export default function LayoutEditor() {
     <div className="editor" data-marker={LAYOUT_EDITOR_MARKER}>
       <header className="editor-bar">
         <strong>Layout editor (dev only)</strong>
+        <button onClick={() => dispatch({ type: 'undo' })} disabled={history.past.length === 0} title="Undo (Ctrl+Z)">
+          Undo
+        </button>
+        <button onClick={() => dispatch({ type: 'redo' })} disabled={history.future.length === 0} title="Redo (Ctrl+Shift+Z)">
+          Redo
+        </button>
         <button onClick={addItem}>Add item</button>
         <button onClick={deleteSelected} disabled={!selected}>
           Delete item
@@ -417,7 +453,7 @@ export default function LayoutEditor() {
             </label>
           ))}
         <span className="hint">
-          Ctrl+S saves · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
+          Ctrl+S saves · Ctrl+Z undo, Ctrl+Shift+Z redo · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
           15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)
         </span>
       </div>
