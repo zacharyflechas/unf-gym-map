@@ -7,6 +7,7 @@
  *     "machines": [{ id, name, short, category, kind?, model?, muscles: { primary, secondary }, steps, tips, focus? }] }
  *       model – brand + model from the machine's plate (helps tell similar machines apart)
  *       focus – short notes on biasing muscles, e.g. "Feet high and wide → more glutes"
+ *       photos – [{ file, alt, width, height }], see src/photos.js (files are checked in scripts/validate-layout.mjs)
  *
  * validateMachines() returns human-readable { errors, warnings }. It runs in `npm run validate`,
  * `npm run build` (prebuild), the editor's save endpoint, and the editor itself.
@@ -18,6 +19,7 @@
  * Links from the map (an item's machineId) are checked by validateLayout() in layoutSchema.js.
  */
 import { DIAGRAM_AREAS } from './muscleRegions.js';
+import { PHOTO_FILE_PATTERN } from './photos.js';
 
 export const MACHINE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/; // lowercase-with-dashes, e.g. "leg-press"
 
@@ -117,6 +119,18 @@ export function validateMachines(data, { allowUnfinished = false } = {}) {
     if (!isTextList(m.tips)) errors.push(`${label}: "tips" must be a list of text (it can be empty).`);
     if (m.model !== undefined && !isText(m.model)) errors.push(`${label}: "model" must be text if it's there.`);
     if (m.focus !== undefined && !isTextList(m.focus)) errors.push(`${label}: "focus" must be a list of text if it's there.`);
+    if (m.photos !== undefined) {
+      if (!Array.isArray(m.photos)) errors.push(`${label}: "photos" must be a list.`);
+      else
+        m.photos.forEach((p, j) => {
+          const pLabel = `${label}: photo ${j + 1}`;
+          if (!PHOTO_FILE_PATTERN.test(p?.file ?? '')) errors.push(`${pLabel}: "file" must be a file name like "leg-press-1a2b3c4d".`);
+          if (!Number.isInteger(p?.width) || !Number.isInteger(p?.height) || p.width <= 0 || p.height <= 0) {
+            errors.push(`${pLabel}: needs its "width" and "height" in pixels.`);
+          }
+          if (!isText(p?.alt)) unfinished(`${pLabel}: needs alt text (what the photo shows, for screen readers).`);
+        });
+    }
   });
 
   return { errors, warnings };

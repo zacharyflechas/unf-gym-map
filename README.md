@@ -26,7 +26,7 @@ Other commands: `npm run build` (build into `dist/`), `npm run preview` (view th
 Run `npm run dev` and open http://localhost:5173/?edit=1. The editor only runs in dev and never ships with the site.
 
 - **Layout tab:** drag items to move them. Name an item and it gets its own machine. Duplicate (Ctrl+D) to make another of the same machine, like a row of treadmills.
-- **Machine info tab:** category, kind, model, muscles, steps, tips and focus notes, with a preview of the site's panel.
+- **Machine info tab:** category, kind, model, muscles, steps, tips, focus notes and photos, with a preview of the site's panel. Photos are resized in the browser, stripped of GPS and camera data, and saved to `public/machines/`. iPhone HEIC photos need to be exported as JPEG first.
 - **Save** (Ctrl+S) writes `src/data/layout-2f.json` and `src/data/machines.json`. Saving is blocked by errors, or if a file changed on disk since you opened the editor.
 - A machine with no muscles or steps yet can be saved, but `npm run build` won't accept it.
 - Unsaved edits survive a crash or a closed tab.

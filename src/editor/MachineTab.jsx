@@ -12,6 +12,8 @@ import { addMachine, moveInList, newMachine, removeFromList, removeMachine, rena
 import { MACHINE_ID_PATTERN } from '../machineSchema.js';
 import { idNumber } from './itemList.js';
 import { MachineCard } from '../components/MachineDetail.jsx';
+import { photoUrl } from '../photos.js';
+import { uploadPhoto } from './photoUpload.js';
 
 const PREVIEW_KEY = 'editor-machine-preview'; // remembers Preview on/off in this browser (a convenience only)
 const readPreview = () => {
@@ -22,7 +24,7 @@ const readPreview = () => {
   }
 };
 
-const FILTERS = { all: 'All machines', unused: 'Not on the map yet', problems: 'With problems' };
+const FILTERS = { all: 'All machines', unused: 'Not on the map yet', problems: 'With problems', nophoto: 'No photo yet (shot list)' };
 
 function Field({ label, children, wide = false }) {
   return (
@@ -60,6 +62,66 @@ function ListEditor({ label, rows, placeholder, onRows, group }) {
       <button className="mt-add" onClick={() => onRows([...rows, ''])}>
         + add
       </button>
+    </fieldset>
+  );
+}
+
+/**
+ * Photos: thumbnail, alt text (required: what the photo shows), ↑ ↓ ✕, and "+ Add photos".
+ * Adding one makes the two WebP sizes in the browser and saves the files right away (public/machines/);
+ * the list itself saves with Save, like everything else.
+ */
+function PhotoEditor({ machine, group, onPhotos, onAdd }) {
+  const photos = machine.photos ?? [];
+  const [busy, setBusy] = useState(null);
+  async function add(e) {
+    const files = [...e.target.files];
+    e.target.value = '';
+    const added = [];
+    try {
+      for (const [i, f] of files.entries()) {
+        setBusy(`Processing ${i + 1} of ${files.length}…`);
+        added.push(await uploadPhoto(machine.id, f));
+      }
+    } catch (err) {
+      window.alert(`Photo not added.\n\n${err.message}`);
+    } finally {
+      setBusy(null);
+      if (added.length) onAdd(added);
+    }
+  }
+  return (
+    <fieldset className="mt-list mt-photos">
+      <legend>Photos</legend>
+      {photos.length === 0 && <p className="hint-dark">None yet.</p>}
+      <ol>
+        {photos.map((photo, i) => (
+          <li key={photo.file}>
+            <img src={photoUrl(photo.file, 'small')} alt="" />
+            <textarea
+              rows="2"
+              value={photo.alt}
+              placeholder="What it shows, e.g. Leg press from the front"
+              onChange={(e) => onPhotos(replaceInList(photos, i, { ...photo, alt: e.target.value }), `${group}-${i}`)}
+            />
+            <span className="mt-row-buttons">
+              <button onClick={() => onPhotos(moveInList(photos, i, -1))} disabled={i === 0} aria-label={`Move photo ${i + 1} up`}>
+                ↑
+              </button>
+              <button onClick={() => onPhotos(moveInList(photos, i, 1))} disabled={i === photos.length - 1} aria-label={`Move photo ${i + 1} down`}>
+                ↓
+              </button>
+              <button onClick={() => onPhotos(removeFromList(photos, i))} aria-label={`Remove photo ${i + 1}`}>
+                ✕
+              </button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <label className={`mt-add ${busy ? 'is-busy' : ''}`}>
+        {busy ?? '+ Add photos'}
+        <input type="file" accept="image/*" multiple onChange={add} disabled={!!busy} hidden />
+      </label>
     </fieldset>
   );
 }
@@ -133,13 +195,19 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
   }
 
   const usage = (id) => doc.items.filter((it) => it.machineId === id);
+  const FILTER_TESTS = {
+    all: () => true,
+    unused: (m) => usage(m.id).length === 0,
+    problems: (m) => problemsOf(m.id).length > 0,
+    nophoto: (m) => !m.photos?.length,
+  };
   // errors and warnings (e.g. "unfinished") for one machine: its to-do list
   const problemsOf = (id) =>
     [...check.errors, ...check.warnings].filter((e) => e.startsWith(`Machine ${id}:`)).map((e) => e.slice(`Machine ${id}: `.length));
   const q = query.trim().toLowerCase();
   const listed = data.machines
     .filter((m) => !q || [m.name, m.id, m.short].some((v) => v.toLowerCase().includes(q)))
-    .filter((m) => filter === 'all' || (filter === 'unused' ? usage(m.id).length === 0 : problemsOf(m.id).length > 0));
+    .filter((m) => FILTER_TESTS[filter](m));
   const machine = data.machines.find((m) => m.id === selectedId) ?? null;
   const category = machine && data.categories.find((c) => c.id === machine.category);
 
@@ -183,6 +251,9 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
               <button className={m.id === selectedId ? 'is-selected' : ''} onClick={() => onSelect(m.id)}>
                 <span className="num">{m.short}</span>
                 <span className="name">{m.name}</span>
+                {filter === 'nophoto' && usage(m.id).length > 0 && (
+                  <span className="mt-shots">{usage(m.id).map((it) => `#${idNumber(it)}`).join(' ')}</span>
+                )}
                 {problemsOf(m.id).length > 0 && (
                   <span className="mt-bad-dot" title={problemsOf(m.id).join('\n')}>
                     !
@@ -279,6 +350,19 @@ export default function MachineTab({ doc, savedIds, check, selectedId, onSelect,
               placeholder="e.g. Feet high and wide → more glutes"
               group={`m-${machine.id}-focus`}
               onRows={(focus, group) => set({ focus }, group)}
+            />
+
+            <PhotoEditor
+              machine={machine}
+              group={`m-${machine.id}-photo-alt`}
+              onPhotos={(photos, group) => set({ photos }, group)}
+              onAdd={(added) => {
+                const id = machine.id;
+                onChange((d) => {
+                  const now = d.machines.machines.find((m) => m.id === id)?.photos ?? [];
+                  return { ...d, machines: updateMachine(d.machines, id, { photos: [...now, ...added.filter((a) => !now.some((p) => p.file === a.file))] }) };
+                });
+              }}
             />
 
             <div className="mt-usage">

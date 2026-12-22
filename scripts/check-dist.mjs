@@ -22,7 +22,8 @@ const walk = (dir) =>
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return walk(path);
     const rel = path.slice(DIST.length);
-    if (/plan/i.test(entry.name)) problems.push(`${rel}: looks like a floor-plan image (dev-assets/ must stay out of dist/).`);
+    // (machine photos are named after machines, so "plank-…" in machines/ is fine)
+    if (/plan/i.test(entry.name) && !rel.startsWith('machines')) problems.push(`${rel}: looks like a floor-plan image (dev-assets/ must stay out of dist/).`);
     if (TEXT.test(entry.name)) {
       const text = readFileSync(path, 'utf8');
       for (const word of FORBIDDEN) if (text.includes(word)) problems.push(`${rel}: contains "${word}" (dev-only editor code).`);

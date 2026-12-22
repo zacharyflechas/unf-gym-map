@@ -14,12 +14,21 @@
  * Both files are checked together, with the same validateLayout() / validateMachines() as `npm run validate`:
  * a new machine plus an item linking to it in one save is fine; removing a machine that items still link to is not.
  * Any error refuses the whole save, and nothing is written.
+ *   POST /__layout-editor/photo   body: { machineId, large, small }   (base64 WebP made by the editor)
+ *     Writes public/machines/<machineId>-<hash>.webp and …-sm.webp, and replies { file }. The images must be real
+ *     WebP with no EXIF / XMP metadata (so no GPS or camera data), and not too big.
+ *
  * `apply: 'serve'` means Vite only runs this plugin for `npm run dev`. It is never part of `npm run build`.
  */
-import { readFileSync, renameSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 export const SAVE_PATH = '/__layout-editor/save';
+export const PHOTO_PATH = '/__layout-editor/photo';
 const MAX_BODY = 2 * 1024 * 1024; // bytes; the real files are well under 100 KB each
+const MAX_PHOTO_BODY = 6 * 1024 * 1024; // both sizes of one photo, as base64
+export const PHOTO_LIMITS = { large: 3 * 1024 * 1024, small: 700 * 1024 }; // bytes per file
+const MACHINE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 const isFileObject = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const parseOrNull = (text) => {
@@ -96,13 +105,54 @@ export function checkSave(body, current, deps) {
   return { status: 200, reply: { warnings, saved: writes.map((w) => w.file) }, writes };
 }
 
-function readBody(req) {
+/**
+ * The chunk names in a WebP file (RIFF container), or null if it isn't a WebP file.
+ * e.g. ['VP8 '] for a plain photo; 'EXIF' / 'XMP ' chunks would hold camera and GPS data.
+ */
+export function webpChunks(buffer) {
+  if (buffer.length < 12 || buffer.toString('ascii', 0, 4) !== 'RIFF' || buffer.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const chunks = [];
+  for (let at = 12; at + 8 <= buffer.length; ) {
+    chunks.push(buffer.toString('ascii', at, at + 4));
+    const size = buffer.readUInt32LE(at + 4);
+    at += 8 + size + (size % 2); // chunks are padded to an even length
+  }
+  return chunks;
+}
+
+/**
+ * Decide what a photo upload should do. Pure (no disk), so scripts/layout-save.test.mjs can test it.
+ * Returns { status, reply, writes? }; writes = [{ name, buffer }] for public/machines/, only when status is 200.
+ */
+export function checkPhoto(body) {
+  const { machineId, large, small } = body ?? {};
+  if (!MACHINE_ID.test(String(machineId ?? ''))) return { status: 400, reply: { errors: ['Missing or bad "machineId".'] } };
+  const files = { large: Buffer.from(String(large ?? ''), 'base64'), small: Buffer.from(String(small ?? ''), 'base64') };
+  for (const [size, buffer] of Object.entries(files)) {
+    const chunks = webpChunks(buffer);
+    if (!chunks) return { status: 422, reply: { errors: [`The ${size} image isn't a WebP file.`] } };
+    if (chunks.some((c) => c === 'EXIF' || c === 'XMP ')) return { status: 422, reply: { errors: [`The ${size} image has metadata (EXIF/XMP). It must be stripped.`] } };
+    if (buffer.length > PHOTO_LIMITS[size]) return { status: 413, reply: { errors: [`The ${size} image is too big.`] } };
+  }
+  // The name comes from the image itself: the same photo gets the same name, and a new photo never overwrites an old one.
+  const file = `${machineId}-${createHash('sha1').update(files.large).digest('hex').slice(0, 8)}`;
+  return {
+    status: 200,
+    reply: { file },
+    writes: [
+      { name: `${file}.webp`, buffer: files.large },
+      { name: `${file}-sm.webp`, buffer: files.small },
+    ],
+  };
+}
+
+function readBody(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > MAX_BODY) reject(new Error('Request too large.'));
+      if (size > limit) reject(new Error('Request too large.'));
       else chunks.push(chunk);
     });
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
@@ -116,17 +166,42 @@ export default function layoutSavePlugin() {
     apply: 'serve',
     configureServer(server) {
       const dataDir = new URL('../src/data/', import.meta.url);
-      server.middlewares.use(SAVE_PATH, async (req, res) => {
-        const send = (status, reply) => {
-          res.statusCode = status;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify(reply));
-        };
-        if (req.method !== 'POST') return send(405, { errors: ['Use POST.'] });
-        // Only the editor page on this same dev server may save (not some other site open in the browser).
+      const photoDir = new URL('../public/machines/', import.meta.url);
+      const replier = (res) => (status, body) => {
+        res.statusCode = status;
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(body));
+      };
+      // Only the editor page on this same dev server may write (not some other site open in the browser).
+      const refusal = (req) => {
+        if (req.method !== 'POST') return [405, 'Use POST.'];
         const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) return send(403, { errors: ['Wrong origin.'] });
-        if (!String(req.headers['content-type']).startsWith('application/json')) return send(415, { errors: ['Send JSON.'] });
+        if (origin && new URL(origin).host !== req.headers.host) return [403, 'Wrong origin.'];
+        if (!String(req.headers['content-type']).startsWith('application/json')) return [415, 'Send JSON.'];
+        return null;
+      };
+
+      server.middlewares.use(PHOTO_PATH, async (req, res) => {
+        const send = replier(res);
+        const refused = refusal(req);
+        if (refused) return send(refused[0], { errors: [refused[1]] });
+        try {
+          const result = checkPhoto(JSON.parse(await readBody(req, MAX_PHOTO_BODY)));
+          if (result.writes) {
+            mkdirSync(photoDir, { recursive: true });
+            for (const w of result.writes) writeFileSync(new URL(w.name, photoDir), w.buffer);
+            server.config.logger.info(`[layout editor] saved public/machines/${result.reply.file}.webp (+ -sm)`, { timestamp: true });
+          }
+          send(result.status, result.reply);
+        } catch (err) {
+          send(500, { errors: [`Photo not saved: ${err.message}`] });
+        }
+      });
+
+      server.middlewares.use(SAVE_PATH, async (req, res) => {
+        const send = replier(res);
+        const refused = refusal(req);
+        if (refused) return send(refused[0], { errors: [refused[1]] });
 
         try {
           const body = JSON.parse(await readBody(req));

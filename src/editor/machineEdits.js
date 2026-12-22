@@ -48,7 +48,7 @@ export function newMachine(data, name) {
 }
 
 /** Optional fields are left out of the file when empty, so the JSON stays tidy. */
-const OPTIONAL = { kind: (v) => !v, model: (v) => !v || !v.trim(), focus: (v) => !v || v.length === 0 };
+const OPTIONAL = { kind: (v) => !v, model: (v) => !v || !v.trim(), focus: (v) => !v || v.length === 0, photos: (v) => !v || v.length === 0 };
 function tidy(machine) {
   const m = { ...machine };
   for (const [key, isEmpty] of Object.entries(OPTIONAL)) if (key in m && isEmpty(m[key])) delete m[key];

@@ -32,6 +32,22 @@ const machineData = readJson('machines.json');
 const machineCheck = machineData.parseError ? { errors: [machineData.parseError], warnings: [] } : validateMachines(machineData);
 const machineIds = (machineData.machines ?? []).map((m) => m?.id);
 report(`machines.json: ${machineIds.length} machines`, machineCheck.errors, machineCheck.warnings);
+
+// Photo files: every photo a machine lists must exist (both sizes); files no machine lists are reported.
+const PHOTOS = new URL('../public/machines/', import.meta.url);
+const photoFiles = existsSync(PHOTOS) ? readdirSync(PHOTOS).filter((f) => f.endsWith('.webp')) : [];
+const listedPhotos = new Set();
+const photoErrors = [];
+for (const m of machineData.machines ?? []) {
+  for (const p of m.photos ?? []) {
+    for (const name of [`${p.file}.webp`, `${p.file}-sm.webp`]) {
+      listedPhotos.add(name);
+      if (!photoFiles.includes(name)) photoErrors.push(`Machine ${m.id}: public/machines/${name} is missing.`);
+    }
+  }
+}
+const unusedPhotos = photoFiles.filter((f) => !listedPhotos.has(f)).map((f) => `public/machines/${f} isn't used by any machine. Delete it if you don't need it.`);
+report(`public/machines: ${photoFiles.length} photo files`, photoErrors, unusedPhotos);
 const layoutFiles = readdirSync(DATA).filter((f) => /^layout-.+\.json$/.test(f)).sort();
 
 for (const file of layoutFiles) {

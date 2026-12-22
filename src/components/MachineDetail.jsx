@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { categoryLabel } from '../legend.js';
 import MuscleDiagram from './MuscleDiagram.jsx';
 import { muscleInfo, notOnDiagram } from '../muscleRegions.js';
+import { PHOTO_MAX, fitSize, photoUrl } from '../photos.js';
+import PhotoViewer from './PhotoViewer.jsx';
 
 /** A muscle chip: the real name, plus the everyday name when there is one, e.g. "Erectors (lower back)". */
 function MuscleTag({ name, primary = false }) {
@@ -20,6 +22,7 @@ function MuscleTag({ name, primary = false }) {
  * `closeButton` goes in the header (the editor's preview has none).
  */
 export function MachineCard({ machine, closeButton = null }) {
+  const [viewing, setViewing] = useState(null); // the photo open full screen
   const { primary, secondary } = machine.muscles;
   const extras = [...primary, ...secondary].filter(notOnDiagram);
 
@@ -35,6 +38,26 @@ export function MachineCard({ machine, closeButton = null }) {
       </div>
 
       <div className="detail-body">
+        {machine.photos?.length > 0 && (
+          <section className="card photos" aria-label="Photos">
+            {machine.photos.map((p) => (
+              <button key={p.file} className="photo-btn" onClick={() => setViewing(p)} aria-label={`Show larger: ${p.alt}`}>
+                {/* the browser picks the small or large file for the screen; it loads only when the panel opens */}
+                <img
+                  src={photoUrl(p.file, 'small')}
+                  srcSet={`${photoUrl(p.file, 'small')} ${fitSize(p.width, p.height, PHOTO_MAX.small).width}w, ${photoUrl(p.file)} ${p.width}w`}
+                  sizes="(max-width: 700px) 100vw, 440px"
+                  width={p.width}
+                  height={p.height}
+                  alt={p.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
+            ))}
+          </section>
+        )}
+
         <section className="card" aria-labelledby="muscles-title">
           <h3 id="muscles-title">Muscles worked</h3>
           <div className="muscle-card">
@@ -96,6 +119,7 @@ export function MachineCard({ machine, closeButton = null }) {
           </section>
         )}
       </div>
+      {viewing && <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />}
     </>
   );
 }

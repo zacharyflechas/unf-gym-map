@@ -113,3 +113,15 @@ test('unfinished machines (no primary muscle / no steps yet): errors for the bui
   // a broken shape is still an error either way
   assert.match(validateMachines(file([{ ...machine, steps: 'push' }]), { allowUnfinished: true }).errors[0], /"steps" must be a list/);
 });
+
+test('photos: file name, size and alt text (missing alt = unfinished)', () => {
+  const photo = { file: 'leg-press-1a2b3c4d', alt: 'Leg press from the front', width: 2000, height: 1500 };
+  assert.deepEqual(errorsFor({ photos: [photo] }), []);
+  assert.match(errorsFor({ photos: [{ ...photo, file: '../evil' }] })[0], /"file"/);
+  assert.match(errorsFor({ photos: [{ ...photo, width: 0 }] })[0], /"width" and "height"/);
+  assert.match(errorsFor({ photos: 'x' })[0], /"photos" must be a list/);
+  assert.match(errorsFor({ photos: [{ ...photo, alt: '' }] })[0], /alt text/);
+  const editor = validateMachines(file([{ ...machine, photos: [{ ...photo, alt: '' }] }]), { allowUnfinished: true });
+  assert.deepEqual(editor.errors, []);
+  assert.match(editor.warnings[0], /alt text/);
+});
