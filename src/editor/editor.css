@@ -13,6 +13,7 @@
 .file-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .bad { color: var(--status-guess); font-weight: 700; }
 .editor-main { flex: 1; display: flex; min-height: 0; }
+.editor-map-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
 .editor-map { flex: 1; min-width: 0; background: var(--color-surface); touch-action: none; user-select: none; }
 .editor-panel { width: 300px; padding: 14px; overflow-y: auto; background: var(--color-surface); border-left: 1px solid var(--color-muted); }
 .editor-panel h2 { margin: 0 0 10px; font-size: var(--text-lg); }
@@ -39,3 +40,13 @@
 .save-status .bad { color: inherit; }
 .recover-bar { padding: 8px 14px; background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); }
 .recover-bar button { font: inherit; padding: 1px 8px; cursor: pointer; }
+
+/* Zoom controls float over the map's bottom-left corner. Strokes stay the same width on screen at every zoom. */
+.ed-zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 8px; background: var(--color-surface); box-shadow: 0 1px 4px rgb(0 0 0 / 0.25); font-size: var(--text-sm); }
+.ed-zoom button { min-width: 32px; height: 30px; border: 1px solid var(--color-muted); border-radius: 6px; background: var(--color-surface); color: var(--color-text); font: inherit; cursor: pointer; }
+.ed-zoom span { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.ed-item rect, .ed-item ellipse, .rotate-arm, .rotate-handle { vector-effect: non-scaling-stroke; }
+.ed-item rect, .ed-item ellipse { stroke-width: 1px; }
+.ed-item.is-selected rect, .ed-item.is-selected ellipse { stroke-width: 2.5px; }
+.rotate-arm { stroke-width: 1.5px; }
+.rotate-handle { stroke-width: 1px; }

@@ -11,7 +11,8 @@ import { useEffect, useRef, useState } from 'react';
 import { MACHINES } from '../data/gymData.js';
 import BaseMap from '../components/BaseMap.jsx';
 import { LEVEL as level } from '../levels.js';
-import { viewBoxOf, itemTransform } from '../layout.js';
+import { itemTransform } from '../layout.js';
+import { usePanZoom } from '../usePanZoom.js';
 import { FORMAT_VERSION, SOURCE_VALUES, STATUS_VALUES, layoutKey, validateLayout } from '../layoutSchema.js';
 import { KNOWN_ZONES } from '../legend.js';
 import './editor.css';
@@ -29,6 +30,9 @@ const KNOWN_PLACEMENTS = { 'plan-2f-straightened.jpg': { x: 0, y: 0, width: 2774
 
 const NUDGE = 0.5; // feet per arrow-key press
 const BIG_NUDGE = 5; // feet per Shift + arrow-key press
+const EDITOR_MAX_ZOOM = 25; // × the whole-floor view; more than the site allows, for fine placement
+const HANDLE_PX = 6; // rotate handle radius on screen, at every zoom
+const ARM_PX = 22; // rotate handle distance from the item's edge on screen
 const MACHINE_IDS = MACHINES.map((m) => m.id);
 
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -109,7 +113,10 @@ export default function LayoutEditor() {
   const [showUnderlay, setShowUnderlay] = useState(true);
   const [underlayOpacity, setUnderlayOpacity] = useState(0.5);
 
-  const svgRef = useRef(null);
+  // Pan & zoom only change the svg's viewBox, and toFeet() reads the svg's live transform,
+  // so dragging stays exact at every zoom.
+  const pz = usePanZoom(view, { maxZoom: EDITOR_MAX_ZOOM });
+  const svgRef = pz.svgRef;
   const drag = useRef(null); // while dragging: { mode: 'move', id, dx, dy } or { mode: 'rotate', id }
 
   const selected = items.find((it) => it.id === selectedId) ?? null;
@@ -178,9 +185,11 @@ export default function LayoutEditor() {
     svgRef.current.setPointerCapture(e.pointerId);
   }
 
+  // A press on an item (or the rotate handle) drags it; a press on empty map pans (the pan/zoom hook).
+  // Items stop their pointerdown from reaching the svg, so the hook only ever sees background presses.
   function onPointerMove(e) {
     const d = drag.current;
-    if (!d) return;
+    if (!d) return pz.handlers.onPointerMove(e);
     const p = toFeet(svgRef.current, e);
     if (d.mode === 'move') {
       updateItem(d.id, { x: round1(p.x - d.dx), y: round1(p.y - d.dy) });
@@ -193,9 +202,29 @@ export default function LayoutEditor() {
     }
   }
 
-  const endDrag = () => {
-    drag.current = null;
-  };
+  function onPointerUp(e) {
+    if (drag.current) {
+      drag.current = null;
+      return;
+    }
+    pz.handlers.onPointerUp(e);
+    if (!pz.wasDrag()) setSelectedId(null); // a click (not a pan) on empty map deselects
+  }
+
+  // ---------- + / - zoom, 0 fits the whole floor (when not typing in a field) ----------
+  const zoomRef = useRef(pz);
+  zoomRef.current = pz;
+  useEffect(() => {
+    function onKey(e) {
+      if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const keys = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'reset' };
+      if (!keys[e.key]) return;
+      e.preventDefault();
+      zoomRef.current[keys[e.key]]();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   // ---------- arrow keys nudge the selected item ----------
   useEffect(() => {
@@ -387,63 +416,81 @@ export default function LayoutEditor() {
               />
             </label>
           ))}
-        <span className="hint">Ctrl+S saves · drag to move · drag the dot to rotate (Shift = 15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)</span>
+        <span className="hint">
+          Ctrl+S saves · drag an item to move · drag empty space to pan · wheel or + / − zooms, 0 fits · drag the dot to rotate (Shift =
+          15° steps) · arrow keys nudge 0.5 ft (Shift = 5 ft)
+        </span>
       </div>
 
       <div className="editor-main">
-        <svg
-          ref={svgRef}
-          className="editor-map"
-          viewBox={viewBoxOf(view)}
-          onPointerDown={() => setSelectedId(null)}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-        >
-          <BaseMap base={level.base} />
-          {showUnderlay && underlay && aspect && (
-            <image
-              href={underlay.url}
-              x={underlay.x}
-              y={underlay.y}
-              width={underlay.width}
-              height={underlay.width * aspect}
-              opacity={underlayOpacity}
-              pointerEvents="none"
-            />
-          )}
-
-          {items.map((item) => (
-            <g
-              key={item.id}
-              data-id={item.id}
-              className={`ed-item status-${item.status} ${item.id === selectedId ? 'is-selected' : ''}`}
-              transform={itemTransform(item)}
-              onPointerDown={(e) => startMove(e, item)}
-            >
-              {item.type === 'round-item' ? (
-                <ellipse rx={item.width / 2} ry={item.depth / 2} />
-              ) : (
-                <rect x={-item.width / 2} y={-item.depth / 2} width={item.width} height={item.depth} />
-              )}
-              <text className="ed-num" textAnchor="middle" dy="0.35em">
-                {Number(item.id.replace(/\D/g, '')) || item.id}
-              </text>
-            </g>
-          ))}
-
-          {selected && (
-            <g transform={itemTransform(selected)}>
-              <line className="rotate-arm" x1="0" y1={-selected.depth / 2} x2="0" y2={-selected.depth / 2 - 4} />
-              <circle
-                className="rotate-handle"
-                cy={-selected.depth / 2 - 4}
-                r="1.6"
-                onPointerDown={(e) => startRotate(e, selected)}
+        <div className="editor-map-wrap">
+          <svg
+            ref={svgRef}
+            className="editor-map"
+            viewBox={pz.viewBox}
+            onPointerDown={pz.handlers.onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
+            <BaseMap base={level.base} />
+            {showUnderlay && underlay && aspect && (
+              <image
+                href={underlay.url}
+                x={underlay.x}
+                y={underlay.y}
+                width={underlay.width}
+                height={underlay.width * aspect}
+                opacity={underlayOpacity}
+                pointerEvents="none"
               />
-            </g>
-          )}
-        </svg>
+            )}
+
+            {items.map((item) => (
+              <g
+                key={item.id}
+                data-id={item.id}
+                className={`ed-item status-${item.status} ${item.id === selectedId ? 'is-selected' : ''}`}
+                transform={itemTransform(item)}
+                onPointerDown={(e) => startMove(e, item)}
+              >
+                {item.type === 'round-item' ? (
+                  <ellipse rx={item.width / 2} ry={item.depth / 2} />
+                ) : (
+                  <rect x={-item.width / 2} y={-item.depth / 2} width={item.width} height={item.depth} />
+                )}
+                <text className="ed-num" textAnchor="middle" dy="0.35em">
+                  {Number(item.id.replace(/\D/g, '')) || item.id}
+                </text>
+              </g>
+            ))}
+
+            {selected && (
+              <g transform={itemTransform(selected)}>
+                {/* sized in screen pixels (÷ scale), so the handle stays easy to grab at every zoom */}
+                <line className="rotate-arm" x1="0" y1={-selected.depth / 2} x2="0" y2={-selected.depth / 2 - ARM_PX / pz.scale} />
+                <circle
+                  className="rotate-handle"
+                  cy={-selected.depth / 2 - ARM_PX / pz.scale}
+                  r={HANDLE_PX / pz.scale}
+                  onPointerDown={(e) => startRotate(e, selected)}
+                />
+              </g>
+            )}
+          </svg>
+          <div className="ed-zoom" aria-label="Zoom">
+            <button onClick={pz.zoomOut} aria-label="Zoom out" title="Zoom out (−)">
+              −
+            </button>
+            <span>{Math.round(pz.zoomFactor * 100)}%</span>
+            <button onClick={pz.zoomIn} aria-label="Zoom in" title="Zoom in (+)">
+              +
+            </button>
+            <button onClick={pz.reset} title="Fit the whole floor (0)">
+              Fit
+            </button>
+          </div>
+        </div>
 
         <aside className="editor-panel">
           {!selected ? (
